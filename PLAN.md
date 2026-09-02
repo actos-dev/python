@@ -363,11 +363,11 @@ examples/
 
 ## Faz 5 — auth
 
-- [ ] §3'teki 7 auth metodu
-- [ ] `register()` dönüşünde `api_key`/`recovery_codes` bir daha
+- [x] §3'teki 7 auth metodu
+- [x] `register()` dönüşünde `api_key`/`recovery_codes` bir daha
       görünmeyeceği docstring'de vurgulanır
-- [ ] Birim testleri
-- [ ] Commit
+- [x] Birim testleri
+- [x] Commit
 
 ## Faz 6 — actors ve takip
 

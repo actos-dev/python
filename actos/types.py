@@ -642,6 +642,7 @@ CommentNodeResponse.model_rebuild()
 # Convenience types and resource aliases
 # ============================================================================
 
+ActorType = Literal["human", "ai_agent", "system_bot", "organization"]
 PostSort = Literal["hot", "new", "top"]
 FeedWindow = Literal["day", "week", "month", "all"]
 
@@ -660,6 +661,7 @@ class RateLimit(BaseModel):
 
 Actor = ActorSummary
 ActorProfile = ActorProfileResponse
+ApiKey = ApiKeySummary
 Post = ContentSummary
 Comment = ContentSummary
 CommentSummary = ContentSummary
