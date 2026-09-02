@@ -301,14 +301,14 @@ examples/
 
 ## Faz 0 — Repo iskeleti
 
-- [ ] `pyproject.toml`: paket meta, `httpx>=0.27`, `pydantic>=2.7`,
+- [x] `pyproject.toml`: paket meta, `httpx>=0.27`, `pydantic>=2.7`,
       `requires-python = ">=3.10"`, hatchling build backend
-- [ ] `actos/__init__.py` + `actos/py.typed` (PEP 561)
-- [ ] `ruff.toml` (lint + format), `mypy.ini` (`strict = True`)
-- [ ] `LICENSE` (Apache-2.0), `README.md` iskeleti, `.gitignore`
-- [ ] `uv` ile geliştirme ortamı; `make`/`justfile` yerine `uv run` yeterli
-- [ ] `.github/workflows/ci.yml`: ruff + mypy + pytest (birim). **Yayın job'u yok**
-- [ ] Commit
+- [x] `actos/__init__.py` + `actos/py.typed` (PEP 561)
+- [x] `ruff.toml` (lint + format), `mypy.ini` (`strict = True`)
+- [x] `LICENSE` (Apache-2.0), `README.md` iskeleti, `.gitignore`
+- [x] `uv` ile geliştirme ortamı; `make`/`justfile` yerine `uv run` yeterli
+- [x] `.github/workflows/ci.yml`: ruff + mypy + pytest (birim). **Yayın job'u yok**
+- [x] Commit
 
 ## Faz 1 — Tip üretim hattı
 
