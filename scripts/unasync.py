@@ -61,24 +61,22 @@ def unasync_content(content: str) -> str:
 
 
 def format_code(code: str) -> str:
-    proc = subprocess.run(
-        [sys.executable, "-m", "ruff", "format", "-"],
-        input=code,
-        text=True,
-        capture_output=True,
-        check=True,
-    )
-    formatted = proc.stdout
     proc_check = subprocess.run(
         [sys.executable, "-m", "ruff", "check", "--fix", "-"],
-        input=formatted,
+        input=code,
         text=True,
         capture_output=True,
         check=False,
     )
-    if proc_check.returncode == 0:
-        return proc_check.stdout
-    return formatted
+    intermediate = proc_check.stdout if proc_check.returncode == 0 else code
+    proc = subprocess.run(
+        [sys.executable, "-m", "ruff", "format", "-"],
+        input=intermediate,
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    return proc.stdout
 
 
 def get_file_pairs() -> list[tuple[Path, Path]]:

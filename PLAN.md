@@ -371,9 +371,9 @@ examples/
 
 ## Faz 6 — actors ve takip
 
-- [ ] §3'teki 10 actor metodu (`list`/`iter` çiftleri dahil)
-- [ ] `follow`/`unfollow` idempotent — tekrar çağrı hata vermez, test edilir
-- [ ] Commit
+- [x] §3'teki 10 actor metodu (`list`/`iter` çiftleri dahil)
+- [x] `follow`/`unfollow` idempotent — tekrar çağrı hata vermez, test edilir
+- [x] Commit
 
 ## Faz 7 — posts
 
