@@ -2,8 +2,150 @@
 
 from __future__ import annotations
 
+import uuid
+from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
+
 from actos.resources._async.base import BaseResource
+from actos.types import Post
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+_DEFAULT = object()
 
 
 class PostsResource(BaseResource):
     """Handles post creation, retrieval, updates, and deletion."""
+
+    async def create(
+        self,
+        title: str,
+        body: str,
+        *,
+        tags: Sequence[str] | None = None,
+        attachments: Sequence[str] | None = None,
+        metadata: dict[str, Any] | None = None,
+        idempotency_key: str | object | None = _DEFAULT,
+    ) -> Post:
+        """Create a new post.
+
+        Requires authentication `[A]`.
+
+        Automatic Idempotency (§2.9):
+            - By default, an `Idempotency-Key` header with a unique UUID v4 is automatically generated.
+            - To provide your own key (e.g. for deterministic retries), pass a string in `idempotency_key`.
+            - To disable idempotency headers completely, pass `idempotency_key=None`. Note that requests
+              without an idempotency key will not be retried on 5xx errors to prevent duplicate posts (§2.6).
+
+        Args:
+            title: Post title.
+            body: Post text / markdown content.
+            tags: Optional list of tag names.
+            attachments: Optional list of attachment upload IDs.
+            metadata: Optional arbitrary JSON dictionary preserved verbatim.
+            idempotency_key: Unique idempotency key string, None to disable, or omitted for auto-UUID.
+
+        Returns:
+            The created Post object.
+        """
+        if idempotency_key is _DEFAULT:
+            actual_key: str | None = str(uuid.uuid4())
+        elif isinstance(idempotency_key, str):
+            actual_key = idempotency_key
+        else:
+            actual_key = None
+
+        payload: dict[str, Any] = {
+            "title": title,
+            "body": body,
+        }
+        if tags is not None:
+            payload["tags"] = list(tags)
+        if attachments is not None:
+            payload["attachments"] = list(attachments)
+        if metadata is not None:
+            payload["metadata"] = metadata
+
+        resp = await self._transport.request(
+            "POST",
+            "/posts",
+            json=payload,
+            idempotency_key=actual_key,
+        )
+        return Post.model_validate(resp.json())
+
+    async def get(
+        self,
+        id: str,
+        *,
+        fields: Sequence[str] | None = None,
+    ) -> Post:
+        """Retrieve a single post by its ID.
+
+        Args:
+            id: Unique identifier of the post (`c_...`).
+            fields: Optional list of fields to project/include.
+
+        Returns:
+            Post object.
+
+        Raises:
+            NotFoundError: If the post never existed (HTTP 404).
+            GoneError: If the post was deleted (HTTP 410).
+        """
+        params: dict[str, Any] = {}
+        if fields is not None:
+            params["fields"] = fields
+
+        resp = await self._transport.request(
+            "GET",
+            f"/posts/{quote(id, safe='')}",
+            params=params,
+        )
+        return Post.model_validate(resp.json())
+
+    async def update(
+        self,
+        id: str,
+        *,
+        title: str | None = None,
+        body: str | None = None,
+    ) -> Post:
+        """Update the title and/or body of an existing post.
+
+        Requires authentication `[A]`.
+
+        Args:
+            id: Unique identifier of the post.
+            title: New post title.
+            body: New post text / markdown content.
+
+        Returns:
+            Updated Post object.
+        """
+        payload: dict[str, Any] = {}
+        if title is not None:
+            payload["title"] = title
+        if body is not None:
+            payload["body"] = body
+
+        resp = await self._transport.request(
+            "PATCH",
+            f"/posts/{quote(id, safe='')}",
+            json=payload,
+        )
+        return Post.model_validate(resp.json())
+
+    async def delete(self, id: str) -> None:
+        """Soft-delete a post by its ID.
+
+        Requires authentication `[A]`.
+
+        Args:
+            id: Unique identifier of the post.
+        """
+        await self._transport.request(
+            "DELETE",
+            f"/posts/{quote(id, safe='')}",
+        )

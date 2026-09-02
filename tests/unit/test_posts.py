@@ -1,0 +1,266 @@
+from __future__ import annotations
+
+import re
+import uuid
+from typing import Any
+
+import httpx
+import pytest
+import respx
+
+from actos import (
+    Actos,
+    AsyncActos,
+    GoneError,
+    InternalServerError,
+    NotFoundError,
+)
+
+UUID_REGEX = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+    re.IGNORECASE,
+)
+
+
+def make_mock_post(
+    id_: str = "post_123",
+    title: str = "Test Title",
+    body: str = "Test Body",
+) -> dict[str, Any]:
+    return {
+        "id": id_,
+        "content_type": "post",
+        "title": title,
+        "body": body,
+        "body_format": "markdown",
+        "author": {
+            "id": "act_a1",
+            "username": "author1",
+            "actor_type": "human",
+            "created_at": "2026-09-01T00:00:00Z",
+        },
+        "author_deleted": False,
+        "metadata": {},
+        "tags": [],
+        "score": 0,
+        "upvotes": 0,
+        "downvotes": 0,
+        "comment_count": 0,
+        "created_at": "2026-09-01T00:00:00Z",
+        "deleted": False,
+    }
+
+
+@respx.mock
+def test_create_post_auto_idempotency_key() -> None:
+    route = respx.post("http://127.0.0.1:3100/posts").respond(
+        201,
+        json=make_mock_post(title="Auto Key", body="Auto Body"),
+    )
+
+    with Actos(api_key="key123") as client:
+        post = client.posts.create(title="Auto Key", body="Auto Body")
+        assert post.title == "Auto Key"
+
+        assert route.call_count == 1
+        req = route.calls.last.request
+        key_header = req.headers.get("Idempotency-Key")
+        assert key_header is not None
+        assert UUID_REGEX.match(key_header)
+
+
+@respx.mock
+def test_create_post_custom_idempotency_key() -> None:
+    route = respx.post("http://127.0.0.1:3100/posts").respond(
+        201,
+        json=make_mock_post(title="Custom Key", body="Custom Body"),
+    )
+
+    with Actos(api_key="key123") as client:
+        post = client.posts.create(
+            title="Custom Key",
+            body="Custom Body",
+            idempotency_key="my-custom-key-xyz",
+        )
+        assert post.title == "Custom Key"
+
+        assert route.call_count == 1
+        req = route.calls.last.request
+        assert req.headers.get("Idempotency-Key") == "my-custom-key-xyz"
+
+
+@respx.mock
+def test_create_post_disabled_idempotency_key() -> None:
+    route = respx.post("http://127.0.0.1:3100/posts").respond(
+        201,
+        json=make_mock_post(title="No Key", body="No Body"),
+    )
+
+    with Actos(api_key="key123") as client:
+        post = client.posts.create(
+            title="No Key",
+            body="No Body",
+            idempotency_key=None,
+        )
+        assert post.title == "No Key"
+
+        assert route.call_count == 1
+        req = route.calls.last.request
+        assert "Idempotency-Key" not in req.headers
+
+
+@respx.mock
+def test_create_post_retry_with_auto_idempotency_key() -> None:
+    # 1st attempt: 503 Service Unavailable
+    # 2nd attempt: 201 Created
+    route = respx.post("http://127.0.0.1:3100/posts")
+    route.side_effect = [
+        httpx.Response(503, json={"code": "INTERNAL", "detail": "Service temporarily unavailable"}),
+        httpx.Response(201, json=make_mock_post(title="Retry Success")),
+    ]
+
+    with Actos(api_key="key123") as client:
+        # Default auto idempotency key allows retrying on 5xx
+        post = client.posts.create(title="Retry Success", body="Body")
+        assert post.title == "Retry Success"
+        assert route.call_count == 2
+        # Both attempts used the same auto-generated idempotency key
+        first_key = route.calls[0].request.headers.get("Idempotency-Key")
+        second_key = route.calls[1].request.headers.get("Idempotency-Key")
+        assert first_key == second_key
+        assert first_key is not None
+
+
+@respx.mock
+def test_create_post_no_retry_without_idempotency_key() -> None:
+    # 503 error when idempotency_key=None MUST NOT retry
+    route = respx.post("http://127.0.0.1:3100/posts").respond(
+        503,
+        json={"code": "INTERNAL", "detail": "Service unavailable"},
+    )
+
+    with Actos(api_key="key123") as client:
+        with pytest.raises(InternalServerError):
+            client.posts.create(title="Title", body="Body", idempotency_key=None)
+
+        # Strictly 1 attempt — no retries allowed for non-idempotent POSTs
+        assert route.call_count == 1
+
+
+@respx.mock
+@pytest.mark.asyncio
+async def test_async_create_post_retry_with_auto_idempotency_key() -> None:
+    retry_route = respx.post("http://127.0.0.1:3100/posts")
+    retry_route.side_effect = [
+        httpx.Response(500, json={"code": "INTERNAL", "detail": "Server error"}),
+        httpx.Response(201, json=make_mock_post(title="Async Success")),
+    ]
+
+    async with AsyncActos(api_key="key123") as client:
+        post = await client.posts.create(title="Async Success", body="Body")
+        assert post.title == "Async Success"
+        assert retry_route.call_count == 2
+
+
+@respx.mock
+@pytest.mark.asyncio
+async def test_async_create_post_no_retry_without_idempotency_key() -> None:
+    no_retry_route = respx.post("http://127.0.0.1:3100/posts").respond(
+        500,
+        json={"code": "INTERNAL", "detail": "Server error"},
+    )
+
+    async with AsyncActos(api_key="key123") as client:
+        with pytest.raises(InternalServerError):
+            await client.posts.create(title="Title", body="Body", idempotency_key=None)
+        assert no_retry_route.call_count == 1
+
+
+@respx.mock
+def test_get_post_with_fields_and_not_found() -> None:
+    # Found with fields
+    respx.get("http://127.0.0.1:3100/posts/c_123?fields=title%2Cbody").respond(
+        200,
+        json=make_mock_post(id_="c_123", title="Projected Title"),
+    )
+    # Not found
+    respx.get("http://127.0.0.1:3100/posts/missing_id").respond(
+        404,
+        json={"code": "NOT_FOUND", "detail": "Post not found"},
+    )
+
+    with Actos() as client:
+        post = client.posts.get("c_123", fields=["title", "body"])
+        assert post.id == "c_123"
+        assert post.title == "Projected Title"
+
+        with pytest.raises(NotFoundError):
+            client.posts.get("missing_id")
+
+
+@respx.mock
+def test_update_and_delete_post() -> None:
+    # Update
+    respx.patch("http://127.0.0.1:3100/posts/c_123").respond(
+        200,
+        json=make_mock_post(id_="c_123", title="Updated Title"),
+    )
+    # Delete
+    delete_route = respx.delete("http://127.0.0.1:3100/posts/c_123").respond(204)
+
+    with Actos(api_key="key123") as client:
+        updated = client.posts.update("c_123", title="Updated Title")
+        assert updated.title == "Updated Title"
+
+        client.posts.delete("c_123")
+        assert delete_route.called
+
+
+@respx.mock
+def test_delete_followed_by_get_raises_gone_error() -> None:
+    post_id = f"c_{uuid.uuid4().hex[:8]}"
+
+    respx.delete(f"http://127.0.0.1:3100/posts/{post_id}").respond(204)
+    respx.get(f"http://127.0.0.1:3100/posts/{post_id}").respond(
+        410,
+        json={"code": "GONE", "detail": "This post has been deleted"},
+    )
+
+    with Actos(api_key="key123") as client:
+        client.posts.delete(post_id)
+
+        with pytest.raises(GoneError) as exc:
+            client.posts.get(post_id)
+        assert exc.value.status == 410
+        assert exc.value.code == "GONE"
+
+
+@respx.mock
+@pytest.mark.asyncio
+async def test_async_post_crud_lifecycle() -> None:
+    post_id = "c_async_999"
+    respx.post("http://127.0.0.1:3100/posts").respond(
+        201,
+        json=make_mock_post(id_=post_id, title="Async Post"),
+    )
+    respx.get(f"http://127.0.0.1:3100/posts/{post_id}").respond(
+        200,
+        json=make_mock_post(id_=post_id, title="Async Post"),
+    )
+    respx.patch(f"http://127.0.0.1:3100/posts/{post_id}").respond(
+        200,
+        json=make_mock_post(id_=post_id, title="Async Post Updated"),
+    )
+    respx.delete(f"http://127.0.0.1:3100/posts/{post_id}").respond(204)
+
+    async with AsyncActos(api_key="key123") as client:
+        created = await client.posts.create(title="Async Post", body="Body")
+        assert created.id == post_id
+
+        fetched = await client.posts.get(post_id)
+        assert fetched.title == "Async Post"
+
+        updated = await client.posts.update(post_id, title="Async Post Updated")
+        assert updated.title == "Async Post Updated"
+
+        await client.posts.delete(post_id)

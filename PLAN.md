@@ -377,11 +377,11 @@ examples/
 
 ## Faz 7 — posts
 
-- [ ] `create` / `get` / `update` / `delete`
-- [ ] Otomatik `Idempotency-Key` (§2.9), `None` ile kapatılabilir
-- [ ] `fields=` desteği (`get`)
-- [ ] `delete` sonrası `get` → `GoneError` testi
-- [ ] Commit
+- [x] `create` / `get` / `update` / `delete`
+- [x] Otomatik `Idempotency-Key` (§2.9), `None` ile kapatılabilir
+- [x] `fields=` desteği (`get`)
+- [x] `delete` sonrası `get` → `GoneError` testi
+- [x] Commit
 
 ## Faz 8 — comments
 
