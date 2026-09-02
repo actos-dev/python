@@ -40,6 +40,8 @@ jobs:
         run: uv sync --all-extras --dev
       - name: Verify generated types
         run: uv run python scripts/generate_types.py --check
+      - name: Verify unasync synchronization
+        run: uv run python scripts/unasync.py --check
       - name: Run mypy
         run: uv run mypy actos
 

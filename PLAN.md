@@ -350,16 +350,16 @@ examples/
 
 ## Faz 4 — İstemci, sayfalama, unasync
 
-- [ ] `Actos` / `AsyncActos`: yapılandırıcı (`api_key`, `base_url`, `timeout`,
+- [x] `Actos` / `AsyncActos`: yapılandırıcı (`api_key`, `base_url`, `timeout`,
       `max_retries`), kaynak öznitelikleri, context manager, `close()`
-- [ ] `api_key` `repr()`'de maskelenir
-- [ ] `ACTOS_API_KEY` / `ACTOS_BASE_URL` ortam değişkeni desteği
-- [ ] `_pagination.py`: `Page[T]` (items + `next_cursor`) ve auto-paging
+- [x] `api_key` `repr()`'de maskelenir
+- [x] `ACTOS_API_KEY` / `ACTOS_BASE_URL` ortam değişkeni desteği
+- [x] `_pagination.py`: `Page[T]` (items + `next_cursor`) ve auto-paging
       yineleyici; `iter_*` metotlarının hepsi bunu kullanır
-- [ ] `scripts/unasync.py`: `_async` → `_sync` dönüşümü, `--check` modu
-- [ ] CI'a `unasync --check` eklenir
-- [ ] `client.request()` kaçış kapağı
-- [ ] Commit
+- [x] `scripts/unasync.py`: `_async` → `_sync` dönüşümü, `--check` modu
+- [x] CI'a `unasync --check` eklenir
+- [x] `client.request()` kaçış kapağı
+- [x] Commit
 
 ## Faz 5 — auth
 

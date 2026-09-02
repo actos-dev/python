@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from actos import errors, types
+from actos._pagination import Page
+from actos.client import Actos, AsyncActos
 from actos.errors import (
     ActosAPIError,
     ActosError,
@@ -43,9 +45,11 @@ __all__ = [
     "APITimeoutError",
     "Actor",
     "ActorProfile",
+    "Actos",
     "ActosAPIError",
     "ActosError",
     "ActosTransportError",
+    "AsyncActos",
     "AuthenticationError",
     "BannedError",
     "Comment",
@@ -59,6 +63,7 @@ __all__ = [
     "InvalidCursorError",
     "InvalidKeyError",
     "NotFoundError",
+    "Page",
     "Post",
     "PostSort",
     "RateLimit",

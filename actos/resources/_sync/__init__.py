@@ -1,0 +1,35 @@
+# BU DOSYA OTOMATİK OLARAK ÜRETİLMİŞTİR (unasync) — ELLE DÜZENLEMEYİNİZ.
+
+"""Async resources for Actos Python SDK."""
+
+from __future__ import annotations
+
+from actos.resources._sync.actors import ActorsResource
+from actos.resources._sync.admin import AdminResource
+from actos.resources._sync.auth import AuthResource
+from actos.resources._sync.comments import CommentsResource
+from actos.resources._sync.feed import FeedResource
+from actos.resources._sync.meta import MetaResource
+from actos.resources._sync.posts import PostsResource
+from actos.resources._sync.reports import ReportsResource
+from actos.resources._sync.saves import SavesResource
+from actos.resources._sync.search import SearchResource
+from actos.resources._sync.tags import TagsResource
+from actos.resources._sync.uploads import UploadsResource
+from actos.resources._sync.votes import VotesResource
+
+__all__ = [
+    "ActorsResource",
+    "AdminResource",
+    "AuthResource",
+    "CommentsResource",
+    "FeedResource",
+    "MetaResource",
+    "PostsResource",
+    "ReportsResource",
+    "SavesResource",
+    "SearchResource",
+    "TagsResource",
+    "UploadsResource",
+    "VotesResource",
+]
