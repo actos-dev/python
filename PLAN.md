@@ -312,16 +312,16 @@ examples/
 
 ## Faz 1 — Tip üretim hattı
 
-- [ ] `scripts/generate_types.py`: `GET /openapi.json` ya da yerel dosyadan
+- [x] `scripts/generate_types.py`: `GET /openapi.json` ya da yerel dosyadan
       `datamodel-code-generator` ile `actos/types.py` üretir
-- [ ] Üretim ayarları: pydantic v2 hedefi, `ConfigDict(extra="allow")`,
+- [x] Üretim ayarları: pydantic v2 hedefi, `ConfigDict(extra="allow")`,
       `from __future__ import annotations`, alan adları snake_case korunur
-- [ ] `--check` modu: üretilip mevcut dosyayla karşılaştırılır, fark varsa
+- [x] `--check` modu: üretilip mevcut dosyayla karşılaştırılır, fark varsa
       sıfırdan farklı çıkış kodu (CI bunu çalıştırır)
-- [ ] `actos/types.py` üretilir ve commit'lenir (kullanıcı `openapi-generator`
+- [x] `actos/types.py` üretilir ve commit'lenir (kullanıcı `openapi-generator`
       kurmak zorunda kalmasın)
-- [ ] Dosya başına "ÜRETİLDİ — elle düzenleme" uyarısı
-- [ ] Commit
+- [x] Dosya başına "ÜRETİLDİ — elle düzenleme" uyarısı
+- [x] Commit
 
 ## Faz 2 — Taşıma katmanı
 

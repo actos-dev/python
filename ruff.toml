@@ -16,7 +16,12 @@ select = [
     "PTH",    # flake8-use-pathlib
     "RUF",    # Ruff-specific rules
 ]
-ignore = []
+ignore = [
+    "E501",   # line-too-long (line length is handled by ruff format; long docstrings allowed)
+    "RUF001", # ambiguous-unicode-character-string (Turkish characters in docstrings/descriptions)
+    "RUF002", # ambiguous-unicode-character-docstring
+    "RUF003", # ambiguous-unicode-character-comment
+]
 
 [lint.isort]
 known-first-party = ["actos"]

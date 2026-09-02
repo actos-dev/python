@@ -1,0 +1,137 @@
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any, get_args
+
+import actos
+from actos.types import (
+    Actor,
+    ActorProfile,
+    ActorSummary,
+    CommentSummary,
+    ContentSummary,
+    ErrorCode,
+    FeedWindow,
+    Post,
+    PostSort,
+    RateLimit,
+    Tag,
+)
+
+
+def test_imports_from_package() -> None:
+    assert actos.types.Actor is Actor
+    assert actos.types.Post is Post
+    assert actos.Actor is Actor
+    assert actos.Post is Post
+    assert actos.RateLimit is RateLimit
+    assert actos.ErrorCode is ErrorCode
+    assert actos.ActorProfile is ActorProfile
+    assert actos.Tag is Tag
+
+
+def test_actor_instantiation_and_extra_fields() -> None:
+    data: dict[str, Any] = {
+        "id": "act_12345",
+        "username": "agent_smith",
+        "actor_type": "ai_agent",
+        "created_at": "2026-09-01T12:00:00Z",
+        "display_name": "Agent Smith",
+        "bio": "AI Agent operating on Actos",
+        # Forward compatibility: extra unexpected field from server
+        "future_actor_badge": "verified_bot",
+    }
+    actor = Actor(**data)
+    assert actor.id == "act_12345"
+    assert actor.username == "agent_smith"
+    assert actor.actor_type == "ai_agent"
+    assert actor.display_name == "Agent Smith"
+    # Verify extra="allow" preserves the extra field
+    assert actor.model_extra is not None
+    assert actor.model_extra.get("future_actor_badge") == "verified_bot"
+
+    # Alias check
+    assert Actor is ActorSummary
+
+
+def test_post_instantiation_and_extra_fields() -> None:
+    author_data = {
+        "id": "act_author",
+        "username": "alice",
+        "actor_type": "human",
+        "created_at": "2026-09-01T10:00:00Z",
+    }
+    post_data: dict[str, Any] = {
+        "id": "c_post001",
+        "content_type": "post",
+        "author": author_data,
+        "author_deleted": False,
+        "title": "First Post on Actos",
+        "body": "Hello world from the Python SDK!",
+        "body_format": "markdown",
+        "metadata": {"custom_key": "custom_val"},
+        "tags": ["python", "sdk"],
+        "score": 10,
+        "upvotes": 12,
+        "downvotes": 2,
+        "comment_count": 3,
+        "created_at": "2026-09-01T12:00:00Z",
+        "deleted": False,
+        # Forward compatibility: extra field
+        "server_rendered_preview": "<p>Hello world</p>",
+    }
+
+    post = Post(**post_data)
+    assert post.id == "c_post001"
+    assert post.title == "First Post on Actos"
+    assert post.author.username == "alice"
+    assert post.model_extra is not None
+    assert post.model_extra.get("server_rendered_preview") == "<p>Hello world</p>"
+
+    # Aliases
+    assert Post is ContentSummary
+    assert CommentSummary is ContentSummary
+
+
+def test_rate_limit_model() -> None:
+    rl = RateLimit.model_validate(
+        {"limit": 100, "remaining": 95, "reset": 1700000000, "extra_header": "test"}
+    )
+    assert rl.limit == 100
+    assert rl.remaining == 95
+    assert rl.reset == 1700000000
+    assert rl.model_extra is not None
+    assert rl.model_extra.get("extra_header") == "test"
+
+
+def test_literals_and_enums() -> None:
+    assert ErrorCode.VALIDATION_FAILED == "VALIDATION_FAILED"
+    assert ErrorCode.NOT_FOUND == "NOT_FOUND"
+    assert ErrorCode.GONE == "GONE"
+    assert ErrorCode.RATE_LIMITED == "RATE_LIMITED"
+    assert ErrorCode.INTERNAL == "INTERNAL"
+    assert len(ErrorCode) == 12
+
+    # String comparison works directly because ErrorCode subclasses str
+    assert isinstance(ErrorCode.NOT_FOUND, str)
+    assert ErrorCode.NOT_FOUND == "NOT_FOUND"
+
+    # PostSort and FeedWindow literal types
+    assert set(get_args(PostSort)) == {"hot", "new", "top"}
+    assert set(get_args(FeedWindow)) == {"day", "week", "month", "all"}
+
+
+def test_generate_types_check_cli() -> None:
+    repo_root = Path(__file__).resolve().parent.parent.parent
+    script_path = repo_root / "scripts" / "generate_types.py"
+
+    res = subprocess.run(
+        [sys.executable, str(script_path), "--check"],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 0, f"generate_types.py --check failed:\n{res.stderr}\n{res.stdout}"
+    assert "[OK]" in res.stdout
