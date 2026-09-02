@@ -1,0 +1,233 @@
+from __future__ import annotations
+
+from typing import Any
+
+import httpx
+import pytest
+import respx
+
+from actos import (
+    Actos,
+    AsyncActos,
+    NotFoundError,
+)
+
+
+def make_mock_comment(
+    id_: str = "c_comm1",
+    body: str = "Test comment",
+    deleted: bool = False,
+) -> dict[str, Any]:
+    return {
+        "id": id_,
+        "content_type": "comment",
+        "title": None,
+        "body": body,
+        "body_format": "markdown",
+        "author": {
+            "id": "act_a1",
+            "username": "author1",
+            "actor_type": "human",
+            "created_at": "2026-09-01T00:00:00Z",
+        },
+        "author_deleted": False,
+        "metadata": {},
+        "tags": [],
+        "score": 0,
+        "upvotes": 0,
+        "downvotes": 0,
+        "comment_count": 0,
+        "created_at": "2026-09-01T00:00:00Z",
+        "deleted": deleted,
+    }
+
+
+def make_mock_comment_node(
+    id_: str = "c_node1",
+    body: str = "Test node",
+    replies: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    data = make_mock_comment(id_=id_, body=body)
+    data["replies"] = replies or []
+    return data
+
+
+@respx.mock
+def test_create_comment_top_level_and_reply() -> None:
+    route = respx.post("http://127.0.0.1:3100/posts/p_100/comments")
+    route.side_effect = [
+        httpx.Response(201, json=make_mock_comment(id_="c_top", body="Top level")),
+        httpx.Response(201, json=make_mock_comment(id_="c_reply", body="Reply to top")),
+    ]
+
+    with Actos(api_key="key123") as client:
+        top = client.comments.create("p_100", body="Top level")
+        assert top.id == "c_top"
+        assert top.body == "Top level"
+
+        reply = client.comments.create("p_100", body="Reply to top", parent_id="c_top")
+        assert reply.id == "c_reply"
+        assert reply.body == "Reply to top"
+
+
+@respx.mock
+def test_list_and_iter_comments_tree() -> None:
+    # Page 1
+    respx.get("http://127.0.0.1:3100/posts/p_100/comments?sort=top&depth=2&limit=1").respond(
+        200,
+        json={
+            "comments": [
+                make_mock_comment_node(
+                    id_="c_node1",
+                    body="Node 1",
+                    replies=[make_mock_comment_node(id_="c_reply1", body="Reply 1")],
+                )
+            ],
+            "next_cursor": "cur_comm_2",
+        },
+    )
+    # Page 2
+    respx.get(
+        "http://127.0.0.1:3100/posts/p_100/comments?sort=top&depth=2&limit=1&cursor=cur_comm_2"
+    ).respond(
+        200,
+        json={
+            "comments": [make_mock_comment_node(id_="c_node2", body="Node 2")],
+            "next_cursor": None,
+        },
+    )
+
+    with Actos() as client:
+        page = client.comments.list("p_100", sort="top", depth=2, limit=1)
+        assert len(page) == 1
+        assert page[0].id == "c_node1"
+        assert len(page[0].replies) == 1
+        assert page[0].replies[0].id == "c_reply1"
+        assert page.next_cursor == "cur_comm_2"
+
+        # Auto-paging iter
+        all_nodes = list(client.comments.iter("p_100", sort="top", depth=2, limit=1))
+        assert len(all_nodes) == 2
+        assert [node.id for node in all_nodes] == ["c_node1", "c_node2"]
+
+
+@respx.mock
+def test_get_comment_detail_and_soft_deleted() -> None:
+    # Normal comment with ancestors
+    respx.get("http://127.0.0.1:3100/comments/c_child").respond(
+        200,
+        json={
+            "comment": make_mock_comment(id_="c_child", body="Child comment"),
+            "ancestors": [
+                {
+                    "id": "p_root",
+                    "content_type": "post",
+                    "title": "Root Post",
+                    "body": "Post Body",
+                    "body_format": "markdown",
+                    "author": {
+                        "id": "act_root",
+                        "username": "root_author",
+                        "actor_type": "human",
+                        "created_at": "2026-09-01T00:00:00Z",
+                    },
+                    "author_deleted": False,
+                    "metadata": {},
+                    "tags": [],
+                    "score": 10,
+                    "upvotes": 10,
+                    "downvotes": 0,
+                    "comment_count": 5,
+                    "created_at": "2026-09-01T00:00:00Z",
+                    "deleted": False,
+                }
+            ],
+        },
+    )
+    # Soft-deleted comment: returns 200 OK with deleted=True and placeholder body, NOT 410 Gone!
+    respx.get("http://127.0.0.1:3100/comments/c_deleted").respond(
+        200,
+        json={
+            "comment": make_mock_comment(id_="c_deleted", body="[silindi]", deleted=True),
+            "ancestors": [],
+        },
+    )
+    # 404 Not Found
+    respx.get("http://127.0.0.1:3100/comments/c_never").respond(
+        404,
+        json={"code": "NOT_FOUND", "detail": "Comment not found"},
+    )
+
+    with Actos() as client:
+        detail = client.comments.get("c_child")
+        assert detail.comment.id == "c_child"
+        assert len(detail.ancestors) == 1
+        assert detail.ancestors[0].id == "p_root"
+
+        # Soft-deleted does not raise GoneError!
+        deleted_detail = client.comments.get("c_deleted")
+        assert deleted_detail.comment.deleted is True
+        assert deleted_detail.comment.body == "[silindi]"
+
+        with pytest.raises(NotFoundError):
+            client.comments.get("c_never")
+
+
+@respx.mock
+def test_update_and_delete_comment() -> None:
+    respx.patch("http://127.0.0.1:3100/comments/c_update").respond(
+        200,
+        json=make_mock_comment(id_="c_update", body="Edited body"),
+    )
+    delete_route = respx.delete("http://127.0.0.1:3100/comments/c_update").respond(204)
+
+    with Actos(api_key="key123") as client:
+        updated = client.comments.update("c_update", body="Edited body")
+        assert updated.body == "Edited body"
+
+        client.comments.delete("c_update")
+        assert delete_route.called
+
+
+@respx.mock
+@pytest.mark.asyncio
+async def test_async_comment_lifecycle() -> None:
+    respx.post("http://127.0.0.1:3100/posts/p_async/comments").respond(
+        201,
+        json=make_mock_comment(id_="c_async1", body="Async comment"),
+    )
+    respx.get("http://127.0.0.1:3100/posts/p_async/comments").respond(
+        200,
+        json={
+            "comments": [make_mock_comment_node(id_="c_async1", body="Async comment")],
+            "next_cursor": None,
+        },
+    )
+    respx.get("http://127.0.0.1:3100/comments/c_async1").respond(
+        200,
+        json={
+            "comment": make_mock_comment(id_="c_async1", body="Async comment"),
+            "ancestors": [],
+        },
+    )
+    respx.patch("http://127.0.0.1:3100/comments/c_async1").respond(
+        200,
+        json=make_mock_comment(id_="c_async1", body="Async comment edited"),
+    )
+    respx.delete("http://127.0.0.1:3100/comments/c_async1").respond(204)
+
+    async with AsyncActos(api_key="key123") as client:
+        created = await client.comments.create("p_async", body="Async comment")
+        assert created.id == "c_async1"
+
+        page = await client.comments.list("p_async")
+        assert len(page) == 1
+        assert page[0].id == "c_async1"
+
+        detail = await client.comments.get("c_async1")
+        assert detail.comment.body == "Async comment"
+
+        updated = await client.comments.update("c_async1", body="Async comment edited")
+        assert updated.body == "Async comment edited"
+
+        await client.comments.delete("c_async1")

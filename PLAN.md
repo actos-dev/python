@@ -385,10 +385,10 @@ examples/
 
 ## Faz 8 — comments
 
-- [ ] 5 metot + `iter`
-- [ ] `parent_id` ile iç içe yorum; derinlik sınırı (32) sunucudan gelir,
+- [x] 5 metot + `iter`
+- [x] `parent_id` ile iç içe yorum; derinlik sınırı (32) sunucudan gelir,
       SDK kendi kontrolünü koymaz — sadece hatayı iletir
-- [ ] Commit
+- [x] Commit
 
 ## Faz 9 — tags, search, feed
 
