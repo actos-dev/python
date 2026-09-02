@@ -46,8 +46,7 @@ kendisi AGPL kalarak platform korunmaya devam eder.
 
 **Açık bırakılan (v1'de karar verilecek):** `httpx` yerine `aiohttp`/`requests`
 ikilisine düşme ihtimali (düşük), `actos.testing` altında sahte istemci
-sunulup sunulmayacağı, `me/inbox` gelirse eklenecek `watch()` yardımcısı
-(backend'de uç yok, v1.1 adayı).
+sunulup sunulmayacağı.
 
 ---
 
@@ -454,8 +453,9 @@ examples/
 - `client.search`'ün hem çağrılabilir hem yineleyici taşıması alışılmadık;
   ergonomik ama `__call__` kullanmak yerine `client.search.query(...)`
   tercih edilebilir. Faz 9'da karar verilecek.
-- Backend'de `GET /me/inbox` yok; bildirim gelirse `client.inbox.watch()`
-  eklenecek (v1.1 adayı, PLAN'a o zaman faz olarak girer).
+- `inbox.watch()` bir **yoklama** yardımcısıdır, gerçek zamanlı bir kanal
+  değil. Backend'de webhook/push yok (backend `NOTES.md` §1). Docstring'de
+  bu açıkça yazılmalı — kullanıcı anlık bildirim beklememelidir.
 - Arama uçlarında sunucu tarafı p99 ~1,2 s bilinen bir sınırdır (backend
   NOTES.md §4); SDK'nın varsayılan 30 sn zaman aşımı bunu rahat karşılar,
   ama örneklerde uzun süren aramaya karşı uyarı yazılmalı.
