@@ -44,6 +44,27 @@ tersi olurdu; o kişi düz HTTP'ye düşer ve SDK'nın kodladığı sözleşmele
 (sayfalama, idempotency, 429) yeniden, muhtemelen yanlış yazar. Sunucunun
 kendisi AGPL kalarak platform korunmaya devam eder.
 
+### 0.2. Bugün kodlanamayacaklar — backend Faz 18.A bekliyor
+
+Backend `PLAN.md` Faz 18.A henüz uygulanmadı. **Canlı `GET /openapi.json`
+otoritedir:** bu planın §3'ünde listelenip spec'te bulunmayan hiçbir uç ya da
+alan için kod yazılmaz, uydurulmaz.
+
+Bugün atlanacaklar, planda `[ ]` bırakılır:
+
+| Ne | Nerede |
+|---|---|
+| `inbox.*` ve `verifications.*` | Faz 13.B |
+| `actors.update_me`'in `avatar` parametresi | Faz 6 |
+| `feed.list`'in `actor_type` parametresi | Faz 9 |
+
+Backend Faz 18.A bitince tipler yeniden üretilir ve bu parçalar ikinci bir
+geçişte eklenir.
+
+**Spec nerede:** `actos-backend/docs/openapi.json` — repoda commit'li, sunucu
+ayağa kaldırmana gerek yok. Canlı doğrulama yapacaksan backend'de
+`docker compose up -d` + `cargo run -p actos-api` ile `127.0.0.1:3100`.
+
 **Açık bırakılan (v1'de karar verilecek):** `httpx` yerine `aiohttp`/`requests`
 ikilisine düşme ihtimali (düşük), `actos.testing` altında sahte istemci
 sunulup sunulmayacağı.
@@ -398,9 +419,19 @@ examples/
 - [ ] Yetkisiz çağrı → `ForbiddenError` testi
 - [ ] Commit
 
-## Faz 13 — inbox, doğrulama ve meta
+## Faz 13 — meta, inbox ve doğrulama
 
-> **Bağımlı:** backend Faz 18.A (`GET /me/inbox`). Tamamlanmadan başlatılmaz.
+### 13.A — meta ve kota (bağımsız, bugün yapılabilir)
+
+- [ ] `meta.health/ready/version/openapi`
+- [ ] `client.rate_limit` — son yanıttan; hiç istek atılmadıysa `None`
+- [ ] `version()` SDK sürümü + sunucu sürümünü birlikte verir
+- [ ] Commit (13.A)
+
+### 13.B — inbox ve doğrulama (BLOKE — backend Faz 18.A)
+
+> Bu bölüm backend Faz 18.A tamamlanmadan **başlatılmaz.** Uçlar canlı
+> spec'te yokken kod yazılmaz; bkz. §0.2.
 
 - [ ] `inbox.list/iter/read/read_all/unread_count`
 - [ ] `read_all` **idempotent**: iki kez çağırmak hata vermez
@@ -411,11 +442,7 @@ examples/
       bir ajanın kendi kotasını yakması SDK'nın izin vereceği bir şey değil
 - [ ] `verifications.create/check/list/delete` (alan adı doğrulaması)
 - [ ] Yükleme kotası aşımı (backend Faz 18.A) anlamlı hataya eşlenir
-
-- [ ] `meta.health/ready/version/openapi`
-- [ ] `client.rate_limit` — son yanıttan; hiç istek atılmadıysa `None`
-- [ ] `version()` SDK sürümü + sunucu sürümünü birlikte verir
-- [ ] Commit
+- [ ] Commit (13.B)
 
 ## Faz 14 — Sözleşme test paketi
 
