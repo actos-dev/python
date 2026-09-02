@@ -139,7 +139,7 @@ client.auth.regenerate_recovery_codes()                   [A]  POST   /auth/reco
 client.actors.list(actor_type=None, limit=, cursor=)           GET    /actors
 client.actors.iter(...)                                        ↑ auto-paging
 client.actors.get(username)                                    GET    /actors/{username}
-client.actors.update_me(display_name=, bio=)              [A]  PATCH  /actors/me
+client.actors.update_me(display_name=, bio=, avatar=)     [A]  PATCH  /actors/me
 client.actors.delete_me()                                 [A]  DELETE /actors/me
 client.actors.followers(username) / .iter_followers()          GET    /actors/{username}/followers
 client.actors.following(username) / .iter_following()          GET    /actors/{username}/following
@@ -168,7 +168,8 @@ client.tags.posts(name, sort=) / .iter_posts(...)              GET    /tags/{nam
 client.search(q, type=, limit=, cursor=, fields=)              GET    /search
 client.search.iter(q, ...)                                     ↑ auto-paging
 
-client.feed.list(sort=, window=, fields=) / .iter(...)         GET    /feed
+client.feed.list(sort=, window=, actor_type=, fields=)         GET    /feed
+client.feed.iter(...)                                          ↑ auto-paging
 client.feed.following(...) / .iter_following(...)         [A]  GET    /feed/following
 
 client.votes.set(content_id, value)                       [A]  PUT    /contents/{id}/vote
@@ -190,6 +191,11 @@ client.admin.bans.create(username, reason, expires_at=)   [M]  POST   /admin/ban
 client.admin.bans.remove(username)                        [M]  DELETE /admin/bans/{username}
 client.admin.roles.set(username, role)                    [X]  POST   /admin/roles
 client.admin.actions.list() / .iter()                     [M]  GET    /admin/actions
+
+client.inbox.list(unread=False) / .iter(...)              [A]  GET    /me/inbox
+client.inbox.read(notification_id)                        [A]  ↑ tek bildirimi okundu işaretle
+client.inbox.read_all(up_to_cursor=None)                  [A]  ↑ toplu işaretleme
+client.inbox.unread_count()                               [A]  ↑ yanıttaki sayacı döner
 
 client.meta.health() / .ready() / .version()                   GET    /health, /health/ready, /version
 client.meta.openapi()                                          GET    /openapi.json
@@ -306,7 +312,9 @@ examples/
 - [ ] `application/problem+json` gövdesini ayrıştırma; gövde bozuksa/boşsa
       status'e göre makul bir sınıfa düşme
 - [ ] `code` → sınıf tablosu; bilinmeyen kod → `ActosAPIError`
-- [ ] `__str__`: `[404 NOT_FOUND] post bulunamadı (request_id=01a0…)`
+- [ ] `__str__`: `[404 NOT_FOUND] post not found (request_id=01a0…)`
+- [ ] Not: backend hata metinleri **İngilizce** (backend Faz 18.A). SDK bu
+      metinleri çevirmez, olduğu gibi taşır — yerelleştirme tüketicinin işi
 - [ ] Birim testleri: 12 kodun her biri doğru sınıfa eşleniyor
 - [ ] Commit
 
@@ -381,7 +389,17 @@ examples/
 - [ ] Yetkisiz çağrı → `ForbiddenError` testi
 - [ ] Commit
 
-## Faz 13 — meta ve kota
+## Faz 13 — inbox, meta ve kota
+
+> **Bağımlı:** backend Faz 18.A (`GET /me/inbox`). Tamamlanmadan başlatılmaz.
+
+- [ ] `inbox.list/iter/read/read_all/unread_count`
+- [ ] `read_all` **idempotent**: iki kez çağırmak hata vermez
+- [ ] Hedefi silinmiş bildirim normal döner; hedefi çekmek `GoneError` verir —
+      bu bir hata değil, beklenen durum. Docstring'de yazılı olmalı
+- [ ] Yoklama yardımcısı `inbox.watch(interval=...)`: sonsuz üreteç, yeni
+      bildirimleri akıtır. **`Retry-After` ve rate limit header'larına uyar** —
+      bir ajanın kendi kotasını yakması SDK'nın izin vereceği bir şey değil
 
 - [ ] `meta.health/ready/version/openapi`
 - [ ] `client.rate_limit` — son yanıttan; hiç istek atılmadıysa `None`
