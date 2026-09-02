@@ -325,16 +325,16 @@ examples/
 
 ## Faz 2 — Taşıma katmanı
 
-- [ ] `_transport/_async.py`: `httpx.AsyncClient` sarmalayıcısı
-- [ ] `Authorization: Bearer`, `User-Agent`, `Content-Type` header'ları
-- [ ] Zaman aşımı (varsayılan 30 sn), bağlantı havuzu, `aclose()`
-- [ ] Yeniden deneme: §2.6 kuralı, exponential + full jitter,
+- [x] `_transport/_async.py`: `httpx.AsyncClient` sarmalayıcısı
+- [x] `Authorization: Bearer`, `User-Agent`, `Content-Type` header'ları
+- [x] Zaman aşımı (varsayılan 30 sn), bağlantı havuzu, `aclose()`
+- [x] Yeniden deneme: §2.6 kuralı, exponential + full jitter,
       `Retry-After` önceliği, `max_retries` (varsayılan 2)
-- [ ] `X-RateLimit-Limit/-Remaining/-Reset` ayrıştırma → `RateLimit` nesnesi
-- [ ] `base_url` normalizasyonu (sondaki `/` sorun çıkarmaz)
-- [ ] Birim testleri (respx): retry sayısı, 4xx'te denememe,
+- [x] `X-RateLimit-Limit/-Remaining/-Reset` ayrıştırma → `RateLimit` nesnesi
+- [x] `base_url` normalizasyonu (sondaki `/` sorun çıkarmaz)
+- [x] Birim testleri (respx): retry sayısı, 4xx'te denememe,
       idempotency'siz POST'ta 5xx denememe, `Retry-After`'a uyma
-- [ ] Commit
+- [x] Commit
 
 ## Faz 3 — Hata hiyerarşisi
 

@@ -2,7 +2,14 @@
 
 from __future__ import annotations
 
-from actos import types
+from actos import errors, types
+from actos.errors import (
+    ActosAPIError,
+    ActosError,
+    ActosTransportError,
+    APIConnectionError,
+    APITimeoutError,
+)
 from actos.types import (
     Actor,
     ActorProfile,
@@ -19,8 +26,13 @@ from actos.types import (
 __version__ = "0.1.0"
 
 __all__ = [
+    "APIConnectionError",
+    "APITimeoutError",
     "Actor",
     "ActorProfile",
+    "ActosAPIError",
+    "ActosError",
+    "ActosTransportError",
     "Comment",
     "CommentSummary",
     "ErrorCode",
@@ -30,5 +42,6 @@ __all__ = [
     "RateLimit",
     "Tag",
     "__version__",
+    "errors",
     "types",
 ]
