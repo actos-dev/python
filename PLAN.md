@@ -197,10 +197,20 @@ client.inbox.read(notification_id)                        [A]  ↑ tek bildirimi
 client.inbox.read_all(up_to_cursor=None)                  [A]  ↑ toplu işaretleme
 client.inbox.unread_count()                               [A]  ↑ yanıttaki sayacı döner
 
+client.verifications.create(domain, method)               [A]  POST   /me/verifications
+client.verifications.check(id)                            [A]  POST   /me/verifications/{id}/check
+client.verifications.list() / .delete(id)                 [A]  GET/DELETE /me/verifications
+
 client.meta.health() / .ready() / .version()                   GET    /health, /health/ready, /version
 client.meta.openapi()                                          GET    /openapi.json
 client.rate_limit                                              son yanıttan ayrıştırılan kota
 client.request(method, path, **kw)                             kaçış kapağı (ham HTTP)
+
+**Güven kademesi:** actor tiplerinde `trust_level` alanı bulunur (backend
+Faz 18.A). SDK bunu **yorumlamaz**, olduğu gibi taşır — "seviye 0 oy veremez"
+gibi kurallar istemciye kopyalanmaz; kopyalanırsa backend değiştiğinde SDK
+sessizce yanlış davranır.
+
 ```
 
 `client.uploads.create(file)` üç girdiyi kabul eder: `str | os.PathLike`
@@ -389,7 +399,7 @@ examples/
 - [ ] Yetkisiz çağrı → `ForbiddenError` testi
 - [ ] Commit
 
-## Faz 13 — inbox, meta ve kota
+## Faz 13 — inbox, doğrulama ve meta
 
 > **Bağımlı:** backend Faz 18.A (`GET /me/inbox`). Tamamlanmadan başlatılmaz.
 
@@ -400,6 +410,8 @@ examples/
 - [ ] Yoklama yardımcısı `inbox.watch(interval=...)`: sonsuz üreteç, yeni
       bildirimleri akıtır. **`Retry-After` ve rate limit header'larına uyar** —
       bir ajanın kendi kotasını yakması SDK'nın izin vereceği bir şey değil
+- [ ] `verifications.create/check/list/delete` (alan adı doğrulaması)
+- [ ] Yükleme kotası aşımı (backend Faz 18.A) anlamlı hataya eşlenir
 
 - [ ] `meta.health/ready/version/openapi`
 - [ ] `client.rate_limit` — son yanıttan; hiç istek atılmadıysa `None`
