@@ -4,50 +4,23 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import email.utils
 import os
 import random
-from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
 
 import httpx
 
 import actos
 from actos.errors import (
-    ActosAPIError,
     APIConnectionError,
     APITimeoutError,
+    create_api_error,
+    parse_retry_after,
 )
 from actos.types import RateLimit
 
 if TYPE_CHECKING:
     from types import TracebackType
-
-
-def parse_retry_after(retry_after_header: str | None) -> float | None:
-    """Parse a Retry-After header value into seconds.
-
-    Supports both integer seconds and RFC 7231 / RFC 2822 date formats.
-    """
-    if not retry_after_header:
-        return None
-
-    try:
-        seconds = float(retry_after_header)
-        return max(0.0, seconds)
-    except ValueError:
-        pass
-
-    try:
-        parsed_tuple = email.utils.parsedate_to_datetime(retry_after_header)
-        if parsed_tuple is not None:
-            now = datetime.now(timezone.utc)
-            delta = (parsed_tuple - now).total_seconds()
-            return max(0.0, delta)
-    except Exception:
-        pass
-
-    return None
 
 
 def compute_backoff_delay(attempt: int, retry_after: float | None = None) -> float:
@@ -103,43 +76,23 @@ class AsyncTransport:
                 )
 
     def _raise_for_status(self, response: httpx.Response) -> None:
-        request_id = response.headers.get("x-request-id")
-        error_json: dict[str, Any] | None = None
+        data: Any = None
         content_type = response.headers.get("content-type", "")
 
         if "application/json" in content_type or "application/problem+json" in content_type:
-            try:
+            with contextlib.suppress(Exception):
                 data = response.json()
-                if isinstance(data, dict):
-                    error_json = data
-            except Exception:
-                error_json = None
 
-        if error_json:
-            code = str(error_json.get("code") or "HTTP_ERROR")
-            detail = str(
-                error_json.get("detail")
-                or error_json.get("title")
-                or response.text
-                or f"HTTP {response.status_code}"
-            )
-            title = error_json.get("title")
-            type_ = error_json.get("type")
-        else:
-            code = "HTTP_ERROR"
-            detail = response.text or f"HTTP {response.status_code}"
-            title = None
-            type_ = None
+        if data is None and response.text:
+            data = response.text
 
-        raise ActosAPIError(
+        error = create_api_error(
             status=response.status_code,
-            code=code,
-            detail=detail,
-            request_id=request_id,
-            title=title,
-            type=type_,
-            raw_body=error_json if error_json is not None else response.text,
+            data=data,
+            headers=response.headers,
+            rate_limit=self.rate_limit,
         )
+        raise error
 
     def _format_params(self, params: dict[str, Any] | None) -> dict[str, str] | None:
         if not params:
@@ -232,7 +185,7 @@ class AsyncTransport:
                     await asyncio.sleep(delay)
                     continue
 
-                # 4. Other 4xx or retries exhausted -> raise ActosAPIError
+                # 4. Other 4xx or retries exhausted -> raise specific ActosAPIError subclass
                 self._raise_for_status(response)
 
             except (httpx.TimeoutException, httpx.TransportError) as exc:

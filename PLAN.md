@@ -338,15 +338,15 @@ examples/
 
 ## Faz 3 — Hata hiyerarşisi
 
-- [ ] `errors.py`: §4'teki tüm sınıflar
-- [ ] `application/problem+json` gövdesini ayrıştırma; gövde bozuksa/boşsa
+- [x] `errors.py`: §4'teki tüm sınıflar
+- [x] `application/problem+json` gövdesini ayrıştırma; gövde bozuksa/boşsa
       status'e göre makul bir sınıfa düşme
-- [ ] `code` → sınıf tablosu; bilinmeyen kod → `ActosAPIError`
-- [ ] `__str__`: `[404 NOT_FOUND] post not found (request_id=01a0…)`
-- [ ] Not: backend hata metinleri **İngilizce** (backend Faz 18.A). SDK bu
+- [x] `code` → sınıf tablosu; bilinmeyen kod → `ActosAPIError`
+- [x] `__str__`: `[404 NOT_FOUND] post not found (request_id=01a0…)`
+- [x] Not: backend hata metinleri **İngilizce** (backend Faz 18.A). SDK bu
       metinleri çevirmez, olduğu gibi taşır — yerelleştirme tüketicinin işi
-- [ ] Birim testleri: 12 kodun her biri doğru sınıfa eşleniyor
-- [ ] Commit
+- [x] Birim testleri: 12 kodun her biri doğru sınıfa eşleniyor
+- [x] Commit
 
 ## Faz 4 — İstemci, sayfalama, unasync
 
