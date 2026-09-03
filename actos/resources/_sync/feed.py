@@ -53,8 +53,12 @@ class FeedResource(BaseResource):
             params["fields"] = fields
 
         resp = self._transport.request("GET", "/feed", params=params)
-        data = PostListResponse.model_validate(resp.json())
-        return Page(items=data.posts, next_cursor=data.next_cursor)
+        data = resp.json()
+        if fields:
+            items = [Post.model_construct(**item) for item in data.get("posts", [])]
+            return Page(items=items, next_cursor=data.get("next_cursor"))
+        validated = PostListResponse.model_validate(data)
+        return Page(items=validated.posts, next_cursor=validated.next_cursor)
 
     def iter(
         self,
@@ -121,8 +125,12 @@ class FeedResource(BaseResource):
             params["fields"] = fields
 
         resp = self._transport.request("GET", "/feed/following", params=params)
-        data = PostListResponse.model_validate(resp.json())
-        return Page(items=data.posts, next_cursor=data.next_cursor)
+        data = resp.json()
+        if fields:
+            items = [Post.model_construct(**item) for item in data.get("posts", [])]
+            return Page(items=items, next_cursor=data.get("next_cursor"))
+        validated = PostListResponse.model_validate(data)
+        return Page(items=validated.posts, next_cursor=validated.next_cursor)
 
     def iter_following(
         self,

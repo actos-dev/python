@@ -50,8 +50,12 @@ class SearchResource(BaseResource):
             params["fields"] = fields
 
         resp = await self._transport.request("GET", "/search", params=params)
-        data = ContentSearchResponse.model_validate(resp.json())
-        return Page(items=data.results, next_cursor=data.next_cursor)
+        data = resp.json()
+        if fields:
+            items = [Post.model_construct(**item) for item in data.get("results", [])]
+            return Page(items=items, next_cursor=data.get("next_cursor"))
+        validated = ContentSearchResponse.model_validate(data)
+        return Page(items=validated.results, next_cursor=validated.next_cursor)
 
     query = __call__
 

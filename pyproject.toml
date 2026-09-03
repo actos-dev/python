@@ -58,5 +58,6 @@ packages = ["actos"]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 markers = [
-    "contract: tests against a live backend instance",
+    "contract: marks tests as contract tests against live backend (deselect with '-m \"not contract\"')",
 ]
+addopts = "-m 'not contract'"

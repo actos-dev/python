@@ -76,8 +76,12 @@ class SavesResource(BaseResource):
             params["fields"] = fields
 
         resp = await self._transport.request("GET", "/me/saves", params=params)
-        data = SaveListResponse.model_validate(resp.json())
-        return Page(items=data.saves, next_cursor=data.next_cursor)
+        data = resp.json()
+        if fields:
+            items = [Post.model_construct(**item) for item in data.get("saves", [])]
+            return Page(items=items, next_cursor=data.get("next_cursor"))
+        validated = SaveListResponse.model_validate(data)
+        return Page(items=validated.saves, next_cursor=validated.next_cursor)
 
     def iter(
         self,

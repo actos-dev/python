@@ -80,6 +80,25 @@ Upload = UploadResponse
 Report = ReportSummary
 Ban = BanSummary
 AdminAction = AdminActionSummary
+
+
+class HealthResponse(BaseModel):
+    \"\"\"Health status response.\"\"\"
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    status: str
+
+
+class MetaVersionResponse(BaseModel):
+    \"\"\"Combined SDK and server version information.\"\"\"
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    sdk: str
+    server: Version | None = None
 """
 
 

@@ -103,7 +103,10 @@ class PostsResource(BaseResource):
             f"/posts/{quote(id, safe='')}",
             params=params,
         )
-        return Post.model_validate(resp.json())
+        data = resp.json()
+        if fields:
+            return Post.model_construct(**data)
+        return Post.model_validate(data)
 
     async def update(
         self,

@@ -423,10 +423,10 @@ examples/
 
 ### 13.A — meta ve kota (bağımsız, bugün yapılabilir)
 
-- [ ] `meta.health/ready/version/openapi`
-- [ ] `client.rate_limit` — son yanıttan; hiç istek atılmadıysa `None`
-- [ ] `version()` SDK sürümü + sunucu sürümünü birlikte verir
-- [ ] Commit (13.A)
+- [x] `meta.health/ready/version/openapi`
+- [x] `client.rate_limit` — son yanıttan; hiç istek atılmadıysa `None`
+- [x] `version()` SDK sürümü + sunucu sürümünü birlikte verir
+- [x] Commit (13.A)
 
 ### 13.B — inbox ve doğrulama (BLOKE — backend Faz 18.A)
 
@@ -446,12 +446,12 @@ examples/
 
 ## Faz 14 — Sözleşme test paketi
 
-- [ ] `tests/contract/`: §2'nin **16 maddesinin her biri** için en az bir test
-- [ ] Canlı backend'e karşı çalışır (`ACTOS_BASE_URL` + `docker compose up`),
+- [x] `tests/contract/`: §2'nin **16 maddesinin her biri** için en az bir test
+- [x] Canlı backend'e karşı çalışır (`ACTOS_BASE_URL` + `docker compose up`),
       `pytest -m contract` ile ayrı tetiklenir, varsayılan `pytest` koşusunda atlanır
-- [ ] Uçtan uca senaryo: kayıt → post → yorum → oy → arama → rapor → temizlik
-- [ ] Sync ve async cephelerin **aynı** testleri geçmesi (unasync doğrulaması)
-- [ ] Commit
+- [x] Uçtan uca senaryo: kayıt → post → yorum → oy → arama → rapor → temizlik
+- [x] Sync ve async cephelerin **aynı** testleri geçmesi (unasync doğrulaması)
+- [x] Commit
 
 ## Faz 15 — Dokümantasyon
 
