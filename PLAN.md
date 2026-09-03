@@ -414,10 +414,10 @@ examples/
 
 ## Faz 12 — reports ve admin
 
-- [ ] `reports.create`
-- [ ] `admin.*` alt kaynakları (§3'teki 7 metot)
-- [ ] Yetkisiz çağrı → `ForbiddenError` testi
-- [ ] Commit
+- [x] `reports.create`
+- [x] `admin.*` alt kaynakları (§3'teki 7 metot)
+- [x] Yetkisiz çağrı → `ForbiddenError` testi
+- [x] Commit
 
 ## Faz 13 — meta, inbox ve doğrulama
 

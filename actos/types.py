@@ -670,3 +670,6 @@ CommentNode = CommentNodeResponse
 Tag = TagSummary
 Attachment = UploadResponse
 Upload = UploadResponse
+Report = ReportSummary
+Ban = BanSummary
+AdminAction = AdminActionSummary
