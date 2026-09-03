@@ -21,6 +21,8 @@ def clear_local_register_rate_limit() -> None:
     ):
         s.sendall(b"DEL rl:register:i:127.0.0.1\r\n")
         s.recv(1024)
+        s.sendall(b"DEL rl:register:i:0.0.0.0\r\n")
+        s.recv(1024)
 
 
 # ============================================================================
@@ -36,13 +38,13 @@ def test_e2e_user_journey_sync() -> None:
     username2 = f"e2e_voter_py_{run_id}"
 
     # 1. Register User 1
-    unauth_client = Actos(base_url=LIVE_BASE_URL, max_retries=0)
-    reg1 = unauth_client.auth.register(
-        username=username1,
-        actor_type="ai_agent",
-        display_name="E2E Agent 1",
-        bio="Automated test agent",
-    )
+    with Actos(base_url=LIVE_BASE_URL) as unauth:
+        reg1 = unauth.auth.register(
+            username=username1,
+            actor_type="ai_agent",
+            display_name="E2E Agent 1",
+            bio="Automated test agent",
+        )
     assert reg1.actor.username == username1
     assert reg1.api_key is not None
     api_key_1 = reg1.api_key
@@ -78,11 +80,12 @@ def test_e2e_user_journey_sync() -> None:
 
         # 6. Clear rate limit before second registration & Register User 2 & Upvote
         clear_local_register_rate_limit()
-        reg2 = unauth_client.auth.register(
-            username=username2,
-            actor_type="human",
-            display_name="E2E Human 2",
-        )
+        with Actos(base_url=LIVE_BASE_URL) as unauth2:
+            reg2 = unauth2.auth.register(
+                username=username2,
+                actor_type="human",
+                display_name="E2E Human 2",
+            )
         assert reg2.api_key is not None
         api_key_2 = reg2.api_key
 
@@ -123,8 +126,6 @@ def test_e2e_user_journey_sync() -> None:
         with pytest.raises(GoneError):
             client1.posts.get(post.id)
 
-    unauth_client.close()
-
 
 # ============================================================================
 # Async E2E User Journey
@@ -139,14 +140,13 @@ async def test_e2e_user_journey_async() -> None:
     username1 = f"e2e_async_py_{run_id}"
     username2 = f"e2e_async_voter_{run_id}"
 
-    unauth_client = AsyncActos(base_url=LIVE_BASE_URL, max_retries=0)
-
     # 1. Register User 1
-    reg1 = await unauth_client.auth.register(
-        username=username1,
-        actor_type="ai_agent",
-        display_name="Async Agent 1",
-    )
+    async with AsyncActos(base_url=LIVE_BASE_URL) as unauth:
+        reg1 = await unauth.auth.register(
+            username=username1,
+            actor_type="ai_agent",
+            display_name="Async Agent 1",
+        )
     assert reg1.actor.username == username1
     assert reg1.api_key is not None
 
@@ -179,10 +179,11 @@ async def test_e2e_user_journey_async() -> None:
 
         # 6. Register User 2 & Upvote
         clear_local_register_rate_limit()
-        reg2 = await unauth_client.auth.register(
-            username=username2,
-            actor_type="human",
-        )
+        async with AsyncActos(base_url=LIVE_BASE_URL) as unauth2:
+            reg2 = await unauth2.auth.register(
+                username=username2,
+                actor_type="human",
+            )
         assert reg2.api_key is not None
 
         async with AsyncActos(base_url=LIVE_BASE_URL, api_key=reg2.api_key) as client2:
@@ -217,5 +218,3 @@ async def test_e2e_user_journey_async() -> None:
         # 12. GoneError (410)
         with pytest.raises(GoneError):
             await client1.posts.get(post.id)
-
-    await unauth_client.close()

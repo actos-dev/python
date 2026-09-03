@@ -463,11 +463,11 @@ examples/
 
 ## Faz 16 — Paketleme
 
-- [ ] `uv build` ile wheel + sdist üretimi doğrulanır
-- [ ] Temiz bir venv'e `pip install git+...` ile kurulup örnek çalıştırılır
-- [ ] `py.typed` wheel'e giriyor mu doğrulanır (mypy tüketici tarafında çalışmalı)
-- [ ] **PyPI yayını YOK** — backend prod'a çıkana kadar bilinçli olarak beklenir
-- [ ] Commit
+- [x] `uv build` ile wheel + sdist üretimi doğrulanır
+- [x] Temiz bir venv'e `pip install git+...` ile kurulup örnek çalıştırılır
+- [x] `py.typed` wheel'e giriyor mu doğrulanır (mypy tüketici tarafında çalışmalı)
+- [x] **PyPI yayını YOK** — backend prod'a çıkana kadar bilinçli olarak beklenir
+- [x] Commit
 
 ---
 
