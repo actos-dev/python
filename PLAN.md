@@ -392,10 +392,10 @@ examples/
 
 ## Faz 9 — tags, search, feed
 
-- [ ] `tags.list/search/posts`, `search()`, `feed.list/following`
-- [ ] `client.search` hem çağrılabilir hem `.iter()` taşır (`__call__`)
-- [ ] `sort` değerleri enum/Literal olarak tiplenir (`hot|new|top`)
-- [ ] Commit
+- [x] `tags.list/search/posts`, `search()`, `feed.list/following`
+- [x] `client.search` hem çağrılabilir hem `.iter()` taşır (`__call__`)
+- [x] `sort` değerleri enum/Literal olarak tiplenir (`hot|new|top`)
+- [x] Commit
 
 ## Faz 10 — votes ve saves
 

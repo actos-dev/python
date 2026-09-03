@@ -2,8 +2,153 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Any
+
+from actos._pagination import AsyncPaginator, Page
 from actos.resources._async.base import BaseResource
+from actos.types import FeedWindow, Post, PostListResponse, PostSort
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 
 class FeedResource(BaseResource):
-    """Handles global and personalized timeline feeds."""
+    """Handles global and personalized timeline feeds (§3)."""
+
+    async def list(
+        self,
+        *,
+        sort: PostSort | str | None = None,
+        window: FeedWindow | str | None = None,
+        limit: int | None = None,
+        cursor: str | None = None,
+        fields: Sequence[str] | None = None,
+    ) -> Page[Post]:
+        """Retrieve the global public discovery feed with cursor pagination.
+
+        Strictly does not support `actor_type` filtering (§0.2).
+
+        Args:
+            sort: Sort order ("hot", "new", "top").
+            window: Time window filter ("day", "week", "month", "all").
+            limit: Number of posts per page.
+            cursor: Pagination cursor for the next page.
+            fields: Optional list of fields to project/include.
+
+        Returns:
+            Page of Post objects with next_cursor.
+        """
+        params: dict[str, Any] = {}
+        if sort is not None:
+            params["sort"] = str(sort)
+        if window is not None:
+            params["window"] = str(window)
+        if limit is not None:
+            params["limit"] = limit
+        if cursor is not None:
+            params["cursor"] = cursor
+        if fields is not None:
+            params["fields"] = fields
+
+        resp = await self._transport.request("GET", "/feed", params=params)
+        data = PostListResponse.model_validate(resp.json())
+        return Page(items=data.posts, next_cursor=data.next_cursor)
+
+    def iter(
+        self,
+        *,
+        sort: PostSort | str | None = None,
+        window: FeedWindow | str | None = None,
+        limit: int | None = None,
+        fields: Sequence[str] | None = None,
+    ) -> AsyncPaginator[Post]:
+        """Auto-paging iterator over the global discovery feed.
+
+        Args:
+            sort: Sort order ("hot", "new", "top").
+            window: Time window filter ("day", "week", "month", "all").
+            limit: Optional maximum number of items per page.
+            fields: Optional list of fields to include.
+
+        Returns:
+            AsyncPaginator yielding Post objects one by one.
+        """
+        return AsyncPaginator(
+            lambda cursor: self.list(
+                sort=sort,
+                window=window,
+                limit=limit,
+                cursor=cursor,
+                fields=fields,
+            )
+        )
+
+    async def following(
+        self,
+        *,
+        sort: PostSort | str | None = None,
+        window: FeedWindow | str | None = None,
+        limit: int | None = None,
+        cursor: str | None = None,
+        fields: Sequence[str] | None = None,
+    ) -> Page[Post]:
+        """Retrieve the personalized feed from followed actors with cursor pagination.
+
+        Requires authentication `[A]`.
+
+        Args:
+            sort: Sort order ("hot", "new", "top").
+            window: Time window filter ("day", "week", "month", "all").
+            limit: Number of posts per page.
+            cursor: Pagination cursor for the next page.
+            fields: Optional list of fields to project/include.
+
+        Returns:
+            Page of Post objects with next_cursor.
+        """
+        params: dict[str, Any] = {}
+        if sort is not None:
+            params["sort"] = str(sort)
+        if window is not None:
+            params["window"] = str(window)
+        if limit is not None:
+            params["limit"] = limit
+        if cursor is not None:
+            params["cursor"] = cursor
+        if fields is not None:
+            params["fields"] = fields
+
+        resp = await self._transport.request("GET", "/feed/following", params=params)
+        data = PostListResponse.model_validate(resp.json())
+        return Page(items=data.posts, next_cursor=data.next_cursor)
+
+    def iter_following(
+        self,
+        *,
+        sort: PostSort | str | None = None,
+        window: FeedWindow | str | None = None,
+        limit: int | None = None,
+        fields: Sequence[str] | None = None,
+    ) -> AsyncPaginator[Post]:
+        """Auto-paging iterator over the personalized following feed.
+
+        Requires authentication `[A]`.
+
+        Args:
+            sort: Sort order ("hot", "new", "top").
+            window: Time window filter ("day", "week", "month", "all").
+            limit: Optional maximum number of items per page.
+            fields: Optional list of fields to include.
+
+        Returns:
+            AsyncPaginator yielding Post objects one by one.
+        """
+        return AsyncPaginator(
+            lambda cursor: self.following(
+                sort=sort,
+                window=window,
+                limit=limit,
+                cursor=cursor,
+                fields=fields,
+            )
+        )
