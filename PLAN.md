@@ -405,12 +405,12 @@ examples/
 
 ## Faz 11 — uploads
 
-- [ ] `uploads.create(file)` — yol / `bytes` / dosya nesnesi
-- [ ] multipart gövde, `Content-Type` sunucuya bırakılır (magic-byte doğrular)
-- [ ] `MAX_UPLOAD_BYTES` aşımında sunucu hatası `UnsupportedMediaError`'a eşlenir
-- [ ] `uploads.delete(id)`
-- [ ] Yükleyip `posts.create(attachments=[id])` ile bağlama örneği
-- [ ] Commit
+- [x] `uploads.create(file)` — yol / `bytes` / dosya nesnesi
+- [x] multipart gövde, `Content-Type` sunucuya bırakılır (magic-byte doğrular)
+- [x] `MAX_UPLOAD_BYTES` aşımında sunucu hatası `UnsupportedMediaError`'a eşlenir
+- [x] `uploads.delete(id)`
+- [x] Yükleyip `posts.create(attachments=[id])` ile bağlama örneği
+- [x] Commit
 
 ## Faz 12 — reports ve admin
 

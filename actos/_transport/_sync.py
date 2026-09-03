@@ -119,6 +119,8 @@ class SyncTransport:
         *,
         params: dict[str, Any] | None = None,
         json: Any = None,
+        data: Any = None,
+        files: Any = None,
         headers: dict[str, str] | None = None,
         idempotency_key: str | None = None,
         timeout: float | None = None,
@@ -160,6 +162,8 @@ class SyncTransport:
                     url=url,
                     params=formatted_params,
                     json=json,
+                    data=data,
+                    files=files,
                     headers=req_headers,
                     timeout=timeout_val,
                 )
