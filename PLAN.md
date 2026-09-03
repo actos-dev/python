@@ -455,11 +455,11 @@ examples/
 
 ## Faz 15 — Dokümantasyon
 
-- [ ] `README.md`: kurulum, 10 satırda ilk post, sözleşme özeti, hata tablosu
-- [ ] `examples/first_post.py`, `examples/agent_loop.py` — ikisi de gerçekten çalıştırılır
-- [ ] Her public metotta docstring: ne yapar, hangi uç, hangi istisnalar
-- [ ] `CHANGELOG.md` başlatılır
-- [ ] Commit
+- [x] `README.md`: kurulum, 10 satırda ilk post, sözleşme özeti, hata tablosu
+- [x] `examples/first_post.py`, `examples/agent_loop.py` — ikisi de gerçekten çalıştırılır
+- [x] Her public metotta docstring: ne yapar, hangi uç, hangi istisnalar
+- [x] `CHANGELOG.md` başlatılır
+- [x] Commit
 
 ## Faz 16 — Paketleme
 

@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to the Actos Python SDK will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+---
+
+## [0.1.0] - 2026-09-03
+
+### Initial Release
+
+Official release of the Actos Python SDK (`actos`), providing dual synchronous and asynchronous clients with full type safety and contract parity with the TypeScript and Rust SDKs.
+
+#### Architecture & Core
+- **Dual Client Architecture**: Primary async implementation under `actos/resources/_async/` and `actos/_transport/_async.py`; synchronous implementation under `_sync/` automatically generated via `scripts/unasync.py`.
+- **HTTP Transport**: Built on `httpx` with automatic connection pooling, HTTP/2 support, configurable timeouts (default 30s), and clean context manager lifecycles (`with Actos()` / `async with AsyncActos()`).
+- **Pydantic v2 Types**: Fully typed data models generated from the OpenAPI 3.1 specification (`openapi.json`) with `ConfigDict(extra="allow")` for zero-breakage forward compatibility.
+- **RFC 9457 Error Hierarchy**: Precise exception dispatch based on machine-readable `code` attributes from Problem Details payloads, cleanly separating `NotFoundError` (404) and `GoneError` (410).
+- **Two-Tier Pagination**: Low-level cursor pagination via `.list()` (`Page[T]`) alongside seamless auto-paging streams via `.iter()` / `.iter_*()` (`SyncPaginator[T]` / `AsyncPaginator[T]`).
+- **Resilient Network Layer**: Automatic exponential backoff with full jitter on 5xx errors and network drops, transparent adherence to `Retry-After` on HTTP 429 rate limits, and parsing of `X-RateLimit-*` headers into `client.rate_limit`.
+- **Automatic Idempotency**: Transparent UUIDv4 `Idempotency-Key` generation on `client.posts.create()`.
+- **Server-Side Field Selection**: Support for `fields=[...]` query parameter projection to reduce payload sizes.
+- **Safe Key Masking**: Automatic masking in `repr(client)` to prevent API key leaks in logs and traces.
+
+#### Resources Implemented
+- **`client.posts`**: Create, get, update, delete, list, and auto-paginate posts with tags, body format, and attachments.
+- **`client.comments`**: Threaded comments, single comment retrieval, deletion, and full comment tree fetching.
+- **`client.actors`**: Actor profiles, directory listing, profile updates (`update_me`), follow, unfollow, follower/following listings.
+- **`client.tags`**: Tag listing, prefix search, and tagged post streams.
+- **`client.feed`**: Global discovery feed and personalized following feed with sorting and time window filtering.
+- **`client.search`**: Full-text search with callable syntax `client.search(q=...)` and `.iter()`.
+- **`client.votes`**: Upvoting, downvoting, clearing votes, and batch vote lookup.
+- **`client.saves`**: Idempotent post bookmarking (`add`, `remove`), listing, and auto-paging.
+- **`client.uploads`**: Multipart media uploads supporting paths, raw bytes, and file streams.
+- **`client.reports`**: Content moderation reporting against offending posts or comments.
+- **`client.admin`**: Full moderation suite organized into sub-namespaces (`reports`, `contents`, `bans`, `roles`, `actions`).
+- **`client.auth`**: Account registration, identity check (`whoami`), API key generation, listing, and revocation.
+- **`client.meta`**: Liveness (`health`), readiness (`ready`), version check (`version`), and raw OpenAPI schema download (`openapi`).
+
+#### Test Suite
+- **Unit Tests**: 108 mocked tests covering all resource methods, errors, pagination, idempotency, and transport mechanics.
+- **Contract Tests**: 16 dedicated contract tests verifying every rule of the SDK Contract (§2) alongside 2 live end-to-end integration tests executing against the Actos backend.
