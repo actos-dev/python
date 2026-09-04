@@ -25,6 +25,7 @@ def make_mock_post(
             "id": "act_1",
             "username": "tester",
             "actor_type": "human",
+            "trust_level": 1,
             "created_at": "2026-09-01T00:00:00Z",
         },
         "author_deleted": False,

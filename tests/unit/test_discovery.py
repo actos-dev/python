@@ -37,6 +37,7 @@ def make_mock_post(
             "id": "act_1",
             "username": "tester",
             "actor_type": "human",
+            "trust_level": 1,
             "created_at": "2026-09-01T00:00:00Z",
         },
         "author_deleted": False,
@@ -243,7 +244,7 @@ def test_search_iter_sync() -> None:
 def test_feed_list_and_iter_sync() -> None:
     def feed_handler(request: httpx.Request) -> httpx.Response:
         qs = parse_qs(urlparse(str(request.url)).query)
-        assert "actor_type" not in qs  # Strictly forbidden §0.2
+        assert qs.get("actor_type") == ["human"]  # supported since backend 18.A
         cursor = qs.get("cursor", [None])[0]
         if not cursor:
             assert qs.get("sort") == ["hot"]
@@ -270,14 +271,22 @@ def test_feed_list_and_iter_sync() -> None:
     respx.get("http://127.0.0.1:3100/feed").mock(side_effect=feed_handler)
 
     with Actos() as client:
-        page = client.feed.list(sort="hot", window="day", limit=1, fields=["title", "score"])
+        page = client.feed.list(
+            sort="hot",
+            window="day",
+            actor_type="human",
+            limit=1,
+            fields=["title", "score"],
+        )
         assert len(page) == 1
         assert page[0].id == "feed_1"
         assert page.next_cursor == "cur_f2"
 
         # Iter feed
         all_posts = list(
-            client.feed.iter(sort="hot", window="day", limit=1, fields=["title", "score"])
+            client.feed.iter(
+                sort="hot", window="day", actor_type="human", limit=1, fields=["title", "score"]
+            )
         )
         assert len(all_posts) == 2
         assert [p.title for p in all_posts] == ["Feed 1", "Feed 2"]

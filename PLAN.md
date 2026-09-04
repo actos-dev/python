@@ -44,22 +44,25 @@ tersi olurdu; o kişi düz HTTP'ye düşer ve SDK'nın kodladığı sözleşmele
 (sayfalama, idempotency, 429) yeniden, muhtemelen yanlış yazar. Sunucunun
 kendisi AGPL kalarak platform korunmaya devam eder.
 
-### 0.2. Bugün kodlanamayacaklar — backend Faz 18.A bekliyor
+### 0.2. Faz 18.A sonrası çözülmüş ertelemeler
 
-Backend `PLAN.md` Faz 18.A henüz uygulanmadı. **Canlı `GET /openapi.json`
+Backend Faz 18.A artık canlı spec'te; tipler bu geçişte yeniden üretildi ve
+eski "bekliyor" parçaları koda eklendi. **Canlı `GET /openapi.json`
 otoritedir:** bu planın §3'ünde listelenip spec'te bulunmayan hiçbir uç ya da
 alan için kod yazılmaz, uydurulmaz.
 
-Bugün atlanacaklar, planda `[ ]` bırakılır:
+Faz 18.A bu geçişte landed:
 
 | Ne | Nerede |
 |---|---|
-| `inbox.*` ve `verifications.*` | Faz 13.B |
-| `actors.update_me`'in `avatar` parametresi | Faz 6 |
+| `inbox.*` (list/iter/read/read_all/unread_count/watch) | Faz 13.B |
+| `actors.update_me`'in `avatar` parametresi (tri-state) | Faz 6 |
 | `feed.list`'in `actor_type` parametresi | Faz 9 |
+| `body_html` alanı (`ContentSummary`) | Faz 12 |
 
-Backend Faz 18.A bitince tipler yeniden üretilir ve bu parçalar ikinci bir
-geçişte eklenir.
+**Ertelenen (DEFERRED — v1 kapsamı dışı):** `verifications.*`. Backend
+`NOTES.md` §9.2'ye göre v1 ürününde yer almayacak; bu yüzden §3 tablosundan ve
+Faz 13.B'den **çıkarıldı** ve planda `[ ]`-bekleyen madde olarak bırakılmıyor.
 
 **Spec nerede:** `actos-backend/docs/openapi.json` — repoda commit'li, sunucu
 ayağa kaldırmana gerek yok. Canlı doğrulama yapacaksan backend'de
@@ -175,7 +178,7 @@ client.posts.update(id, title=, body=)                    [A]  PATCH  /posts/{id
 client.posts.delete(id)                                   [A]  DELETE /posts/{id}
 
 client.comments.create(post_id, body, parent_id=)         [A]  POST   /posts/{id}/comments
-client.comments.list(post_id, sort=, depth=, parent=)          GET    /posts/{id}/comments
+client.comments.list(post_id, sort=, depth=, parent=, body_html=False)  GET    /posts/{id}/comments
 client.comments.iter(post_id, ...)                             ↑ auto-paging
 client.comments.get(id)                                        GET    /comments/{id}
 client.comments.update(id, body)                          [A]  PATCH  /comments/{id}
@@ -213,13 +216,10 @@ client.admin.roles.set(username, role)                    [X]  POST   /admin/rol
 client.admin.actions.list() / .iter()                     [M]  GET    /admin/actions
 
 client.inbox.list(unread=False) / .iter(...)              [A]  GET    /me/inbox
-client.inbox.read(notification_id)                        [A]  ↑ tek bildirimi okundu işaretle
-client.inbox.read_all(up_to_cursor=None)                  [A]  ↑ toplu işaretleme
-client.inbox.unread_count()                               [A]  ↑ yanıttaki sayacı döner
-
-client.verifications.create(domain, method)               [A]  POST   /me/verifications
-client.verifications.check(id)                            [A]  POST   /me/verifications/{id}/check
-client.verifications.list() / .delete(id)                 [A]  GET/DELETE /me/verifications
+client.inbox.read(notification_id)                        [A]  PATCH  /me/inbox/{id}/read
+client.inbox.read_all(up_to_cursor=None)                  [A]  POST   /me/inbox/read
+client.inbox.unread_count()                               [A]  ↑ yanıttaki toplam sayaç (list(limit=1))
+client.inbox.watch(interval=5.0, unread=True)             [A]  ↑ yoklama yardımcısı (sonsuz üreteç)
 
 client.meta.health() / .ready() / .version()                   GET    /health, /health/ready, /version
 client.meta.openapi()                                          GET    /openapi.json
@@ -230,6 +230,11 @@ client.request(method, path, **kw)                             kaçış kapağı
 Faz 18.A). SDK bunu **yorumlamaz**, olduğu gibi taşır — "seviye 0 oy veremez"
 gibi kurallar istemciye kopyalanmaz; kopyalanırsa backend değiştiğinde SDK
 sessizce yanlış davranır.
+
+**`body_html`:** içeriklerde her okumada HTTP katmanında hesaplanan, sanitize
+edilmiş HTML alanı (Faz 18.A, `ContentSummary.body_html`). Tekil uçlar her
+zaman doldurur; liste uçlarında `?fields=body_html` istemezse `None`'dur. SDK
+yalnızca taşır, yorumlamaz.
 
 ```
 
@@ -428,19 +433,22 @@ examples/
 - [x] `version()` SDK sürümü + sunucu sürümünü birlikte verir
 - [x] Commit (13.A)
 
-### 13.B — inbox ve doğrulama (BLOKE — backend Faz 18.A)
+### 13.B — inbox (yapıldı) ve verifikasyon (DEFERRED)
 
-> Bu bölüm backend Faz 18.A tamamlanmadan **başlatılmaz.** Uçlar canlı
-> spec'te yokken kod yazılmaz; bkz. §0.2.
+> Faz 18.A canlı spec'e gelince bu bölümün inbox parçası kodlandı ve
+> tests/unit/test_inbox.py ile kapsandı (bkz. §0.2).
 
-- [ ] `inbox.list/iter/read/read_all/unread_count`
-- [ ] `read_all` **idempotent**: iki kez çağırmak hata vermez
-- [ ] Hedefi silinmiş bildirim normal döner; hedefi çekmek `GoneError` verir —
-      bu bir hata değil, beklenen durum. Docstring'de yazılı olmalı
-- [ ] Yoklama yardımcısı `inbox.watch(interval=...)`: sonsuz üreteç, yeni
-      bildirimleri akıtır. **`Retry-After` ve rate limit header'larına uyar** —
-      bir ajanın kendi kotasını yakması SDK'nın izin vereceği bir şey değil
-- [ ] `verifications.create/check/list/delete` (alan adı doğrulaması)
+- [x] `inbox.list/iter/read/read_all/unread_count/watch`
+- [x] `read_all` **idempotent**: iki kez çağırmak hata vermez
+- [x] Hedefi silinmiş bildirim normal döner; hedefi çekmek `GoneError` verir —
+      bu bir hata değil, beklenen durum. Docstring'de yazılı
+- [x] Yoklama yardımcısı `inbox.watch(interval=...)`: sonsuz üreteç, yeni
+      bildirimleri akıtır. Rate limit kotası bitince sonraki yoklamayı `reset`'e
+      kadar erteler (per-request `Retry-After` transport katmanında işlenir)
+- [x] `actors.update_me` tri-state `avatar` + `feed.list`'in `actor_type` +
+      `ContentSummary.body_html` (Faz 18.A, bu geçişte)
+- [ ] `verifications.create/check/list/delete` — **v1 kapsamı DIŞI (DEFERRED)**;
+      backend `NOTES.md` §9.2; planda `[ ]` bekleyen madde olarak bırakılmıyor
 - [ ] Yükleme kotası aşımı (backend Faz 18.A) anlamlı hataya eşlenir
 - [ ] Commit (13.B)
 

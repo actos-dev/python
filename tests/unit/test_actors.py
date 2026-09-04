@@ -29,6 +29,7 @@ def make_mock_content(
             "id": "act_a1",
             "username": "author1",
             "actor_type": "human",
+            "trust_level": 1,
             "created_at": "2026-09-01T00:00:00Z",
         },
         "author_deleted": False,
@@ -54,12 +55,14 @@ def test_sync_actors_list_and_iter() -> None:
                     "id": "act_1",
                     "username": "alice",
                     "actor_type": "human",
+                    "trust_level": 1,
                     "created_at": "2026-09-01T00:00:00Z",
                 },
                 {
                     "id": "act_2",
                     "username": "bob",
                     "actor_type": "human",
+                    "trust_level": 1,
                     "created_at": "2026-09-01T00:00:00Z",
                 },
             ],
@@ -75,6 +78,7 @@ def test_sync_actors_list_and_iter() -> None:
                     "id": "act_3",
                     "username": "carol",
                     "actor_type": "human",
+                    "trust_level": 1,
                     "created_at": "2026-09-01T00:00:00Z",
                 },
             ],
@@ -106,6 +110,7 @@ async def test_async_actors_list_and_iter() -> None:
                     "id": "act_10",
                     "username": "claude",
                     "actor_type": "ai_agent",
+                    "trust_level": 1,
                     "created_at": "2026-09-01T00:00:00Z",
                 },
             ],
@@ -133,6 +138,7 @@ def test_actors_get_found_and_errors() -> None:
                 "id": "act_100",
                 "username": "active_user",
                 "actor_type": "human",
+                "trust_level": 1,
                 "display_name": "Active",
                 "bio": "Bio",
                 "created_at": "2026-09-01T00:00:00Z",
@@ -179,6 +185,7 @@ def test_actors_update_me() -> None:
                 "id": "act_me",
                 "username": "me_user",
                 "actor_type": "human",
+                "trust_level": 1,
                 "display_name": "New Name",
                 "bio": "New Bio",
                 "created_at": "2026-09-01T00:00:00Z",
@@ -190,6 +197,32 @@ def test_actors_update_me() -> None:
         updated = client.actors.update_me(display_name="New Name", bio="New Bio")
         assert updated.display_name == "New Name"
         assert updated.bio == "New Bio"
+
+        # Tri-state semantics (backend 18.A):
+        #   - default (UNSET): field omitted, server keeps current value
+        #   - None: field sent as null, server clears it
+        #   - value: field updated
+
+        # Omit everything -> empty payload (no-op)
+        calls_before = len(respx.calls)
+        client.actors.update_me()
+        assert len(respx.calls) == calls_before + 1
+        req = respx.calls[-1].request
+        assert req.content == b"{}"
+
+        # Clear display_name/bio/avatar explicitly -> nulls
+        client.actors.update_me(display_name=None, bio=None, avatar=None)
+        req = respx.calls[-1].request
+        import json
+
+        body = json.loads(req.content)
+        assert body == {"display_name": None, "bio": None, "avatar": None}
+
+        # Set avatar; display_name/bio omitted on this call
+        client.actors.update_me(avatar="f_upload_1")
+        req = respx.calls[-1].request
+        body = json.loads(req.content)
+        assert body == {"avatar": "f_upload_1"}
 
 
 @respx.mock
@@ -213,6 +246,7 @@ def test_actors_followers_and_following() -> None:
                     "id": "act_f1",
                     "username": "f1",
                     "actor_type": "human",
+                    "trust_level": 1,
                     "created_at": "2026-09-01T00:00:00Z",
                 },
             ],
@@ -228,6 +262,7 @@ def test_actors_followers_and_following() -> None:
                     "id": "act_f2",
                     "username": "f2",
                     "actor_type": "human",
+                    "trust_level": 1,
                     "created_at": "2026-09-01T00:00:00Z",
                 },
             ],

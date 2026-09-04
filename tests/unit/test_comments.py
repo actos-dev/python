@@ -28,6 +28,7 @@ def make_mock_comment(
             "id": "act_a1",
             "username": "author1",
             "actor_type": "human",
+            "trust_level": 1,
             "created_at": "2026-09-01T00:00:00Z",
         },
         "author_deleted": False,
@@ -73,7 +74,9 @@ def test_create_comment_top_level_and_reply() -> None:
 @respx.mock
 def test_list_and_iter_comments_tree() -> None:
     # Page 1
-    respx.get("http://127.0.0.1:3100/posts/p_100/comments?sort=top&depth=2&limit=1").respond(
+    respx.get(
+        "http://127.0.0.1:3100/posts/p_100/comments?sort=top&depth=2&limit=1&body_html=true"
+    ).respond(
         200,
         json={
             "comments": [
@@ -88,7 +91,7 @@ def test_list_and_iter_comments_tree() -> None:
     )
     # Page 2
     respx.get(
-        "http://127.0.0.1:3100/posts/p_100/comments?sort=top&depth=2&limit=1&cursor=cur_comm_2"
+        "http://127.0.0.1:3100/posts/p_100/comments?sort=top&depth=2&limit=1&cursor=cur_comm_2&body_html=true"
     ).respond(
         200,
         json={
@@ -98,7 +101,7 @@ def test_list_and_iter_comments_tree() -> None:
     )
 
     with Actos() as client:
-        page = client.comments.list("p_100", sort="top", depth=2, limit=1)
+        page = client.comments.list("p_100", sort="top", depth=2, limit=1, body_html=True)
         assert len(page) == 1
         assert page[0].id == "c_node1"
         assert len(page[0].replies) == 1
@@ -106,7 +109,9 @@ def test_list_and_iter_comments_tree() -> None:
         assert page.next_cursor == "cur_comm_2"
 
         # Auto-paging iter
-        all_nodes = list(client.comments.iter("p_100", sort="top", depth=2, limit=1))
+        all_nodes = list(
+            client.comments.iter("p_100", sort="top", depth=2, limit=1, body_html=True)
+        )
         assert len(all_nodes) == 2
         assert [node.id for node in all_nodes] == ["c_node1", "c_node2"]
 
@@ -129,6 +134,7 @@ def test_get_comment_detail_and_soft_deleted() -> None:
                         "id": "act_root",
                         "username": "root_author",
                         "actor_type": "human",
+                        "trust_level": 1,
                         "created_at": "2026-09-01T00:00:00Z",
                     },
                     "author_deleted": False,

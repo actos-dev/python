@@ -67,6 +67,7 @@ class CommentsResource(BaseResource):
         parent: str | None = None,
         limit: int | None = None,
         cursor: str | None = None,
+        body_html: bool | None = None,
     ) -> Page[CommentNode]:
         """List the hierarchical comment tree/forest for a post with cursor pagination.
 
@@ -79,6 +80,7 @@ class CommentsResource(BaseResource):
             parent: Filter tree to a specific parent comment ID.
             limit: Number of top-level comments to return.
             cursor: Pagination cursor for the next page of top-level comments.
+            body_html: If true, request server-rendered HTML for comment bodies.
 
         Returns:
             Page of CommentNode objects, each containing its nested replies.
@@ -94,6 +96,8 @@ class CommentsResource(BaseResource):
             params["limit"] = limit
         if cursor is not None:
             params["cursor"] = cursor
+        if body_html is not None:
+            params["body_html"] = body_html
 
         resp = await self._transport.request(
             "GET",
@@ -111,6 +115,7 @@ class CommentsResource(BaseResource):
         depth: int | None = None,
         parent: str | None = None,
         limit: int | None = None,
+        body_html: bool | None = None,
     ) -> AsyncPaginator[CommentNode]:
         """Auto-paging iterator over top-level comment nodes in a post's comment thread.
 
@@ -120,6 +125,7 @@ class CommentsResource(BaseResource):
             depth: Maximum depth of nested replies to fetch.
             parent: Filter tree to a specific parent comment ID.
             limit: Optional maximum number of items per page.
+            body_html: If true, request server-rendered HTML for comment bodies.
 
         Returns:
             AsyncPaginator yielding CommentNode objects one by one.
@@ -132,6 +138,7 @@ class CommentsResource(BaseResource):
                 parent=parent,
                 limit=limit,
                 cursor=cursor,
+                body_html=body_html,
             )
         )
 

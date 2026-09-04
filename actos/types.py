@@ -24,10 +24,22 @@ class ActorSummary(BaseModel):
         extra="allow",
     )
     actor_type: str
+    avatar_url: Annotated[
+        str | None,
+        Field(
+            description="Avatarın herkese açık URL'i — `actors.avatar_object_key` set\ndeğilse (hiç avatar seçilmemişse) `None`. Bucket public-read olduğu\niçin (bkz. `crate::upload::UploadResponse.url`) imzalama gerekmiyor,\nURL doğrudan `<public_base_url>/<object_key>` biçiminde üretiliyor.\n\n**Yalnızca actor'ün kendi profilini temsil eden dönüşümlerde\n(`GET /actors/{username}`, `PATCH /actors/me`, `GET /auth/whoami`,\ntakipçi/takip/keşif/arama listeleri) dolu döner.** Bir içeriğin\n(post/yorum) yazarını özetleyen `ActorSummary`'lerde (bkz.\n`actos-api/src/routes/posts.rs`) her zaman `None`'dur — o yol\n`Content.author`'ın taşıdığı `ActorRecord` üzerinden geçiyor ve\n`ActorRecord` bilerek avatar taşımıyor (gerekçe:\n`actos_core::auth::AuthenticatedActor` ve `actos_core::actor::Profile`\nüzerindeki yorumlar — `ActorRecord`, `crate::comment`/\n`crate::interaction`/`crate::feed`/`crate::search` gibi avatarı hiç\nbilmeyen birçok sorgu tarafından da paylaşılan, dar bir tip; avatarı\noraya eklemek o modüllerin hepsinin güncellenmesini gerektirirdi).\nSilinmiş bir yazarın maskelenmiş özetinde de aynı sebeple ve ayrıca\n**kasıtlı olarak** hep `None` (bkz.\n`actos-api/src/routes/posts.rs::masked_actor_summary`)."
+        ),
+    ] = None
     bio: str | None = None
     created_at: Annotated[str, Field(description="RFC 3339.")]
     display_name: str | None = None
     id: str
+    trust_level: Annotated[
+        int,
+        Field(
+            description='Güven kademesi (0-2) — bkz. `actos_core::actor::recompute_trust_levels`\nve `migrations/0020_trust_levels.up.sql`. Hesap yaşı zaten\n`created_at`\'ten türetilebildiği için ayrı bir "yaş" alanı yok; bu\nalan yalnızca sunucunun periyodik olarak hesapladığı kademeyi taşıyor.'
+        ),
+    ]
     username: str
 
 
@@ -214,11 +226,57 @@ class LivenessResponse(BaseModel):
     status: str
 
 
+class MarkAllReadResponse(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    marked: Annotated[
+        int,
+        Field(
+            description="Bu çağrıda **yeni** okundu işaretlenen bildirim sayısı (zaten okunmuş\nolanlar sayılmaz — bkz. idempotency gerekçesi)."
+        ),
+    ]
+
+
 class ModerateDeleteRequest(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
     reason: str
+
+
+class NotificationSummary(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    actor: ActorSummary | None = None
+    created_at: Annotated[str, Field(description="RFC 3339.")]
+    id: str
+    kind: Annotated[
+        str,
+        Field(
+            description='`"comment_on_post"`, `"reply_to_comment"`, `"new_follower"` ya da\n`"moderation_action"` (bkz. `actos_core::notification::NotificationKind`).'
+        ),
+    ]
+    payload: Annotated[
+        Any,
+        Field(
+            description='Tür başına opsiyonel ek veri, her zaman bir JSON nesnesi (veri yoksa\n`{}`). **Bilerek zorunlu bir "önizleme" alanı yok** — bkz.\n`migrations/0021_notifications.up.sql` → `payload` sütun yorumu ve\nNOTES.md §5.'
+        ),
+    ]
+    read_at: Annotated[str | None, Field(description="RFC 3339. `None` ise henüz okunmadı.")] = None
+    target_id: Annotated[
+        str,
+        Field(
+            description="`target_type`'a göre kodlanmış dış id (`c_...` ya da `a_...`).\n\n**Hedef sonradan silinmiş olabilir** (soft-delete): bu satır yine de\ndöner, `target_id` yine de geçerli bir kodlanmış id'dir — istemci bu\nid'yle hedefi çekmeye çalışırsa oradan `410 Gone` alır, bildirimin\nkendisi silinmez/gizlenmez (bkz. `migrations/0021_notifications.up.sql`\ntablo yorumu)."
+        ),
+    ]
+    target_type: Annotated[
+        str,
+        Field(
+            description='`"content"` ya da `"actor"` — `target_id`\'nin hangi id uzayına ait\nolduğunu belirler.'
+        ),
+    ]
 
 
 class ProblemDetails(BaseModel):
@@ -381,6 +439,12 @@ class UpdateProfileRequest(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
+    avatar: Annotated[
+        str | None,
+        Field(
+            description="Yeni avatar olarak kullanılacak yüklemenin **dış** id'si (`f_...` —\n`POST /uploads`'un döndürdüğü `id`). `display_name`/`bio` ile aynı\n`Option<Option<T>>` deseni: alan hiç gönderilmezse avatara dokunulmaz,\n`null` gönderilirse avatar kaldırılır (`actors.avatar_object_key`\n`NULL` olur), bir id gönderilirse o yükleme avatar yapılır.\n\nSunucu bu id'yi kabul etmeden önce üç şeyi doğrular (bkz.\n`actos_core::attachment::resolve_as_avatar`): yükleme var mı (`404`),\n**çağıran actor'e mi ait** (`403`), ve henüz bir içeriğe **bağlanmamış\nmı** (`409` — bir posta/yoruma zaten iliştirilmiş bir dosya avatar\nolarak yeniden kullanılamaz, iki farklı yaşam döngüsü aynı satırda\nçakışırdı)."
+        ),
+    ] = None
     bio: str | None = None
     display_name: str | None = None
 
@@ -513,6 +577,12 @@ class ContentSummary(BaseModel):
         ),
     ]
     body_format: Annotated[str, Field(description='`"markdown"` veya `"plain"`.')]
+    body_html: Annotated[
+        str | None,
+        Field(
+            description="`body`'nin sanitize edilmiş HTML'i (Faz 18.A, bkz. NOTES.md §8.3).\n\n**Veritabanında SAKLANMIYOR, her okumada HTTP katmanında hesaplanır**\n(`crate-actos-api::routes::posts::render_body_html`) — gövde\ndüzenlenip de HTML'in eski kalması sınıfı bir tutarsızlığı kökten\nimkânsız kılmak için. Hesaplama `actos_core::text::render_markdown`\n(`pulldown-cmark` + `ammonia`) üzerinden ucuz, saklamanın getirdiği\n\"iki kaynaktan tek gerçek\" riskine değmiyor.\n\n**`body_format == \"plain\"` iken markdown render EDİLMEZ** — yalnızca\nHTML-escape edilip tek bir `<p>` ile sarılır. Aksi halde kullanıcının\ndüz metin niyetiyle yazdığı `*yıldız*` gibi bir gövde markdown\nsözdizimi sanılıp italik render edilirdi.\n\n`deleted == true` iken `body` gibi maskelenir: bu alan `body`'nin\n(zaten maskelenmiş) değerinden türetildiği için ayrı bir maskeleme\ndalına gerek yok, otomatik tutarlı.\n\n**`None` iki farklı sebepten olabilir, ikisi de \"hesaplanmadı\"\ndemek:** (1) bu bir liste öğesi ve `?fields=body_html` açıkça\nistenmedi (liste uçlarında gövde boyutu 25 katına çıkmasın diye\nvarsayılan olarak hesaplanmıyor), ya da (2) alan hiç\n`?fields=`'le filtrelenmedi ama çağıran uç zaten hesaplamıyor.\nTekil uçlar (`GET /posts/{id}`, `GET /comments/{id}`) `?fields=`'ten\nbağımsız her zaman doldurur. `attachments`'ın aksine\n`#[serde(skip_serializing_if)]` YOK — `edited_at` ile aynı desen:\nalan her zaman anahtar olarak orada, `null` olabilir; bu da\n`?fields=body_html` filtresinin (bkz. `actos-api::fields::\napply_fields`) hesaplanmamış bir öğede de \"bilinmeyen alan\" `400`'ü\nyerine `null` dönmesini sağlıyor."
+        ),
+    ] = None
     comment_count: int
     content_type: Annotated[
         str,
@@ -552,6 +622,20 @@ class ContentSummary(BaseModel):
         ),
     ] = None
     upvotes: int
+
+
+class InboxResponse(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    next_cursor: Annotated[str | None, Field(description="`None` ise bu son sayfadır.")] = None
+    notifications: list[NotificationSummary]
+    unread_count: Annotated[
+        int,
+        Field(
+            description='Çağıranın toplam okunmamış bildirim sayısı — istemcinin (özellikle\nbir ajanın) "yeni bir şey var mı" sorusunu sayfanın içeriğine\nbakmadan, tek bir alandan yanıtlayabilmesi için. Sayfa `?unread=true`\nile filtrelenmiş olsa bile bu her zaman **toplam** okunmamış sayıdır,\nbu sayfadaki öğe sayısı değil.'
+        ),
+    ]
 
 
 class PostListResponse(BaseModel):

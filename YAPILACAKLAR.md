@@ -1,5 +1,10 @@
 # Yapılacaklar — Python SDK
 
+> **GÜNCELLEME (2026-09-05):** publish dışı tüm 18.A eksikleri tamamlandı — inbox.*,
+> feed actor_type, tri-state update_me (`actos.UNSET` sentineli), comments body_html,
+> openapi+types regen, README/PLAN düzeltmeleri. Kapılar yeşil (pytest 114, mypy --strict,
+> ruff, unasync, generate_types --check). Kalan yalnızca yayın (PyPI).
+
 > Durum özeti: SDK, backend Faz 18.A'dan önceki spec'e göre bilinçli ve eksiksiz
 > kodlanmış (Faz 0–16 `[x]`, sözleşmenin 16 maddesi test edilmiş, ruff/mypy
 > --strict/pytest hepsi yeşil). Backend Faz 18.A 2026-09-03'te bitti; bu SDK artık

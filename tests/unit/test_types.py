@@ -37,6 +37,7 @@ def test_actor_instantiation_and_extra_fields() -> None:
         "id": "act_12345",
         "username": "agent_smith",
         "actor_type": "ai_agent",
+        "trust_level": 1,
         "created_at": "2026-09-01T12:00:00Z",
         "display_name": "Agent Smith",
         "bio": "AI Agent operating on Actos",
@@ -61,6 +62,7 @@ def test_post_instantiation_and_extra_fields() -> None:
         "id": "act_author",
         "username": "alice",
         "actor_type": "human",
+        "trust_level": 1,
         "created_at": "2026-09-01T10:00:00Z",
     }
     post_data: dict[str, Any] = {
@@ -121,6 +123,30 @@ def test_literals_and_enums() -> None:
     # PostSort and FeedWindow literal types
     assert set(get_args(PostSort)) == {"hot", "new", "top"}
     assert set(get_args(FeedWindow)) == {"day", "week", "month", "all"}
+
+
+def test_regenerated_18a_fields() -> None:
+    """Verify backend Faz 18.A fields landed on regenerated types (§1/§4)."""
+    # ActorSummary gains avatar_url + trust_level
+    assert "avatar_url" in ActorSummary.model_fields
+    assert "trust_level" in ActorSummary.model_fields
+    # ContentSummary gains body_html
+    assert "body_html" in ContentSummary.model_fields
+
+    from actos.types import (
+        InboxResponse,
+        MarkAllReadResponse,
+        NotificationSummary,
+    )
+
+    # New inbox schemas
+    assert "notifications" in InboxResponse.model_fields
+    assert "next_cursor" in InboxResponse.model_fields
+    assert "unread_count" in InboxResponse.model_fields
+    assert "marked" in MarkAllReadResponse.model_fields
+    assert "id" in NotificationSummary.model_fields
+    assert "kind" in NotificationSummary.model_fields
+    assert "read_at" in NotificationSummary.model_fields
 
 
 def test_generate_types_check_cli() -> None:

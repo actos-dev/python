@@ -22,6 +22,9 @@ from actos.resources._async import (
     FeedResource as AsyncFeedResource,
 )
 from actos.resources._async import (
+    InboxResource as AsyncInboxResource,
+)
+from actos.resources._async import (
     MetaResource as AsyncMetaResource,
 )
 from actos.resources._async import (
@@ -59,6 +62,9 @@ from actos.resources._sync import (
 )
 from actos.resources._sync import (
     FeedResource as SyncFeedResource,
+)
+from actos.resources._sync import (
+    InboxResource as SyncInboxResource,
 )
 from actos.resources._sync import (
     MetaResource as SyncMetaResource,
@@ -128,6 +134,7 @@ class Actos:
         self.comments = SyncCommentsResource(self._transport)
         self.tags = SyncTagsResource(self._transport)
         self.feed = SyncFeedResource(self._transport)
+        self.inbox = SyncInboxResource(self._transport)
         self.search = SyncSearchResource(self._transport)
         self.votes = SyncVotesResource(self._transport)
         self.saves = SyncSavesResource(self._transport)
@@ -206,6 +213,7 @@ class AsyncActos:
         self.comments = AsyncCommentsResource(self._transport)
         self.tags = AsyncTagsResource(self._transport)
         self.feed = AsyncFeedResource(self._transport)
+        self.inbox = AsyncInboxResource(self._transport)
         self.search = AsyncSearchResource(self._transport)
         self.votes = AsyncVotesResource(self._transport)
         self.saves = AsyncSavesResource(self._transport)

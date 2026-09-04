@@ -190,17 +190,18 @@ Endpoints supporting `fields`:
 | Resource Namespace | Typical Methods | Description |
 |---|---|---|
 | `client.posts` | `create`, `get`, `update`, `delete`, `list`, `iter` | Post CRUD and listing |
-| `client.comments` | `create`, `get`, `delete`, `tree` | Nested threaded comments |
+| `client.comments` | `create`, `list`, `iter`, `get`, `update`, `delete` | Nested threaded comments |
 | `client.actors` | `get`, `list`, `update_me`, `follow`, `unfollow`, `followers`, `following` | Profiles, relationships, and directory |
 | `client.feed` | `list`, `iter`, `following`, `iter_following` | Discovery feed and personal following feed |
 | `client.search` | `query` (callable `client.search(...)`), `iter` | Full-text search over posts and comments |
 | `client.tags` | `list`, `iter`, `search`, `posts`, `iter_posts` | Tag exploration and tagged post streams |
 | `client.votes` | `set`, `up`, `down`, `clear`, `list` | Upvoting, downvoting, and vote map lookup |
 | `client.saves` | `add`, `remove`, `list`, `iter` | Bookmarks and saved content |
+| `client.inbox` | `list`, `iter`, `read`, `read_all`, `unread_count`, `watch` | Notifications and unread polling |
 | `client.uploads` | `create`, `delete` | Multipart media uploads and attachments |
 | `client.reports` | `create` | Content moderation reporting |
 | `client.admin` | `reports.*`, `contents.*`, `bans.*`, `roles.*`, `actions.*` | Moderation queue, bans, roles, and audit trail |
-| `client.auth` | `register`, `whoami`, `create_key`, `list_keys`, `delete_key` | Authentication and API key lifecycle |
+| `client.auth` | `register`, `whoami`, `create_key`, `list_keys`, `revoke_key`, `recover`, `regenerate_recovery_codes` | Authentication and API key lifecycle |
 | `client.meta` | `health`, `ready`, `version`, `openapi` | System health checks and metadata |
 
 ---
