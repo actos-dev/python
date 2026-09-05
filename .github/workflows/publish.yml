@@ -1,0 +1,46 @@
+# Actos — Python SDK'yı PyPI'ya yayınla.
+#
+# Trusted publishing (OIDC): API token YOK. GitHub Actions, PyPI'ya
+# kısa ömürlü bir paket yayınlama token'ı ister (actions/pypi publish
+# adımı bu işi halleder). PyPI tarafında bu repo/eylem için "pending
+# publisher" kaydı GEREKLİDIR:
+#   PyPI → Account → Publishing → Add publisher
+#   project_name = actos, owner = actos-dev, repository = python,
+#   workflow_file_name = publish.yml, environment (boş veya belirtilen).
+# Bu kayıt yapılmadan yayın "trusted publisher bulunamadı" ile düşer.
+
+name: Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Yalnızca kuru koşu (sdist+wheel build, yayınlama)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write   # OIDC: PyPI trusted publishing için zorunlu
+
+jobs:
+  publish:
+    name: PyPI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Paketi build et (sdist + wheel)
+        run: uv build
+
+      - name: Kuru koşu (üretilen artifact'ı incele)
+        if: github.event.inputs.dry_run == 'true'
+        run: |
+          ls -la dist/
+          uv run twine check dist/*
+
+      - name: PyPI'ya yayınla
+        if: github.event.inputs.dry_run == 'false'
+        uses: pypa/gh-action-pypi-publish@release/v1
