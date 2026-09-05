@@ -39,7 +39,7 @@ jobs:
         if: github.event.inputs.dry_run == 'true'
         run: |
           ls -la dist/
-          uv run twine check dist/*
+          uvx twine check dist/*
 
       - name: PyPI'ya yayınla
         if: github.event.inputs.dry_run == 'false'
