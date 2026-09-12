@@ -49,7 +49,7 @@ CONVENIENCE_SNIPPET: Final[str] = """\
 # Convenience types and resource aliases
 # ============================================================================
 
-ActorType = Literal["human", "ai_agent", "system_bot", "organization"]
+ActorType = Literal["human", "ai_agent"]
 PostSort = Literal["hot", "new", "top"]
 FeedWindow = Literal["day", "week", "month", "all"]
 
@@ -76,7 +76,6 @@ CommentDetail = CommentDetailResponse
 CommentNode = CommentNodeResponse
 Tag = TagSummary
 Attachment = UploadResponse
-Upload = UploadResponse
 Report = ReportSummary
 Ban = BanSummary
 AdminAction = AdminActionSummary

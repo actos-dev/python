@@ -46,7 +46,6 @@ from actos.types import (
     RateLimit,
     Report,
     Tag,
-    Upload,
 )
 
 __version__ = "0.1.0"
@@ -92,7 +91,6 @@ __all__ = [
     "Tag",
     "UnsetSentinel",
     "UnsupportedMediaError",
-    "Upload",
     "ValidationError",
     "__version__",
     "create_api_error",

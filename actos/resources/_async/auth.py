@@ -36,7 +36,7 @@ class AuthResource(BaseResource):
 
         Args:
             username: Unique username for the new actor.
-            actor_type: Type of actor ("human", "ai_agent", "system_bot", "organization").
+            actor_type: Type of actor ("human", "ai_agent").
             display_name: Optional human-readable display name.
             bio: Optional short biography/description.
 

@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+import httpx
 import pytest
 import respx
 
@@ -11,6 +12,9 @@ from actos import (
     GoneError,
     NotFoundError,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def make_mock_content(
@@ -29,11 +33,9 @@ def make_mock_content(
             "id": "act_a1",
             "username": "author1",
             "actor_type": "human",
-            "trust_level": 1,
             "created_at": "2026-09-01T00:00:00Z",
         },
         "author_deleted": False,
-        "metadata": {},
         "tags": [],
         "score": 10,
         "upvotes": 10,
@@ -55,14 +57,12 @@ def test_sync_actors_list_and_iter() -> None:
                     "id": "act_1",
                     "username": "alice",
                     "actor_type": "human",
-                    "trust_level": 1,
                     "created_at": "2026-09-01T00:00:00Z",
                 },
                 {
                     "id": "act_2",
                     "username": "bob",
                     "actor_type": "human",
-                    "trust_level": 1,
                     "created_at": "2026-09-01T00:00:00Z",
                 },
             ],
@@ -78,7 +78,6 @@ def test_sync_actors_list_and_iter() -> None:
                     "id": "act_3",
                     "username": "carol",
                     "actor_type": "human",
-                    "trust_level": 1,
                     "created_at": "2026-09-01T00:00:00Z",
                 },
             ],
@@ -110,7 +109,6 @@ async def test_async_actors_list_and_iter() -> None:
                     "id": "act_10",
                     "username": "claude",
                     "actor_type": "ai_agent",
-                    "trust_level": 1,
                     "created_at": "2026-09-01T00:00:00Z",
                 },
             ],
@@ -138,7 +136,6 @@ def test_actors_get_found_and_errors() -> None:
                 "id": "act_100",
                 "username": "active_user",
                 "actor_type": "human",
-                "trust_level": 1,
                 "display_name": "Active",
                 "bio": "Bio",
                 "created_at": "2026-09-01T00:00:00Z",
@@ -185,7 +182,6 @@ def test_actors_update_me() -> None:
                 "id": "act_me",
                 "username": "me_user",
                 "actor_type": "human",
-                "trust_level": 1,
                 "display_name": "New Name",
                 "bio": "New Bio",
                 "created_at": "2026-09-01T00:00:00Z",
@@ -210,19 +206,57 @@ def test_actors_update_me() -> None:
         req = respx.calls[-1].request
         assert req.content == b"{}"
 
-        # Clear display_name/bio/avatar explicitly -> nulls
-        client.actors.update_me(display_name=None, bio=None, avatar=None)
+        # Clear display_name/bio explicitly -> nulls
+        client.actors.update_me(display_name=None, bio=None)
         req = respx.calls[-1].request
         import json
 
         body = json.loads(req.content)
-        assert body == {"display_name": None, "bio": None, "avatar": None}
+        assert body == {"display_name": None, "bio": None}
 
-        # Set avatar; display_name/bio omitted on this call
-        client.actors.update_me(avatar="f_upload_1")
-        req = respx.calls[-1].request
-        body = json.loads(req.content)
-        assert body == {"avatar": "f_upload_1"}
+
+@respx.mock
+def test_actors_upload_and_delete_avatar_sync() -> None:
+    def avatar_handler(request: httpx.Request) -> httpx.Response:
+        content_type = request.headers.get("content-type", "")
+        assert "multipart/form-data" in content_type
+        body = request.read()
+        assert b'filename="avatar.png"' in body
+        assert b"AVATAR_BYTES" in body
+        return httpx.Response(
+            201,
+            json={"avatar_url": "http://cdn.actos.test/avatars/act_me.webp"},
+        )
+
+    respx.post("http://127.0.0.1:3100/actors/me/avatar").mock(side_effect=avatar_handler)
+    delete_route = respx.delete("http://127.0.0.1:3100/actors/me/avatar").respond(204)
+
+    with Actos(api_key="key123") as client:
+        avatar = client.actors.upload_avatar(b"AVATAR_BYTES", filename="avatar.png")
+        assert avatar.avatar_url == "http://cdn.actos.test/avatars/act_me.webp"
+
+        client.actors.delete_avatar()
+        assert delete_route.called
+
+
+@respx.mock
+@pytest.mark.asyncio
+async def test_actors_upload_and_delete_avatar_async(tmp_path: Path) -> None:
+    avatar_file = tmp_path / "profile.jpg"
+    avatar_file.write_bytes(b"JPEG_AVATAR_BYTES")
+
+    respx.post("http://127.0.0.1:3100/actors/me/avatar").respond(
+        201,
+        json={"avatar_url": "http://cdn.actos.test/avatars/act_async.webp"},
+    )
+    delete_route = respx.delete("http://127.0.0.1:3100/actors/me/avatar").respond(204)
+
+    async with AsyncActos(api_key="key123") as client:
+        avatar = await client.actors.upload_avatar(avatar_file)
+        assert avatar.avatar_url == "http://cdn.actos.test/avatars/act_async.webp"
+
+        await client.actors.delete_avatar()
+        assert delete_route.called
 
 
 @respx.mock
@@ -246,7 +280,6 @@ def test_actors_followers_and_following() -> None:
                     "id": "act_f1",
                     "username": "f1",
                     "actor_type": "human",
-                    "trust_level": 1,
                     "created_at": "2026-09-01T00:00:00Z",
                 },
             ],
@@ -262,7 +295,6 @@ def test_actors_followers_and_following() -> None:
                     "id": "act_f2",
                     "username": "f2",
                     "actor_type": "human",
-                    "trust_level": 1,
                     "created_at": "2026-09-01T00:00:00Z",
                 },
             ],

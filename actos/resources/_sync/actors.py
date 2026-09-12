@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
+from actos._files import normalize_file
 from actos._pagination import Page, SyncPaginator
 from actos.resources._sync.base import BaseResource
 from actos.types import (
@@ -14,6 +15,7 @@ from actos.types import (
     ActorListResponse,
     ActorProfile,
     ActorType,
+    AvatarResponse,
     CommentListResponse,
     CommentSummary,
     Post,
@@ -24,6 +26,8 @@ from actos.types import (
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+
+    from actos._files import FileInput
 
 
 class UnsetSentinel:
@@ -62,7 +66,7 @@ class ActorsResource(BaseResource):
         Strictly does not support `fields` parameter.
 
         Args:
-            actor_type: Filter by actor type ("human", "ai_agent", "system_bot", "organization").
+            actor_type: Filter by actor type ("human", "ai_agent").
             sort: Sort ordering.
             limit: Number of actors to return per page.
             cursor: Pagination cursor for the subsequent page.
@@ -129,29 +133,25 @@ class ActorsResource(BaseResource):
         self,
         display_name: str | UnsetSentinel | None = UNSET,
         bio: str | UnsetSentinel | None = UNSET,
-        avatar: str | UnsetSentinel | None = UNSET,
     ) -> Actor:
         """Partially update the authenticated actor's profile.
 
         Requires authentication `[A]`.
 
-        All three fields use tri-state (`Option<Option<T>>`) semantics:
+        Both fields use tri-state (`Option<Option<T>>`) semantics:
           - leave the parameter at its default `UNSET` to omit it — server keeps
             the current value (no-op),
-          - pass `None` to explicitly clear the field (e.g. remove the avatar,
-            reset the display name or bio),
+          - pass `None` to explicitly clear the field (reset the display name or
+            bio),
           - pass a value to set/update it.
 
-        `avatar` takes the external id (`f_...`) of an upload returned by
-        `POST /uploads`. The server validates the upload exists (404), belongs
-        to the caller (403), and is not yet attached to any content (409).
+        To change the avatar, use `upload_avatar()` / `delete_avatar()` instead —
+        this endpoint no longer accepts an `avatar` field.
 
         Args:
             display_name: New human-readable display name, `None` to clear, or
                 omit (`UNSET`) to keep.
             bio: New short biography / description, `None` to clear, or omit.
-            avatar: External upload id (`f_...`) to set as the avatar, `None` to
-                remove it, or omit to keep.
 
         Returns:
             Updated Actor summary.
@@ -161,12 +161,56 @@ class ActorsResource(BaseResource):
             payload["display_name"] = display_name
         if not isinstance(bio, UnsetSentinel):
             payload["bio"] = bio
-        if not isinstance(avatar, UnsetSentinel):
-            payload["avatar"] = avatar
 
         resp = self._transport.request("PATCH", "/actors/me", json=payload)
         data = UpdateProfileResponse.model_validate(resp.json())
         return data.actor
+
+    def upload_avatar(
+        self,
+        file: FileInput,
+        *,
+        filename: str | None = None,
+        content_type: str | None = None,
+    ) -> AvatarResponse:
+        """Upload a new avatar image for the authenticated actor.
+
+        Requires authentication `[A]`.
+
+        Replaces and deletes any previously stored avatar. Sent as
+        `multipart/form-data` with a single file part.
+
+        Accepts 3 types of inputs for `file`:
+        1. `str` or `os.PathLike`: local filesystem path.
+        2. `bytes`: raw file bytes in memory.
+        3. Binary file-like object: any object with a `.read()` method (e.g. `io.BytesIO`).
+
+        Args:
+            file: File path, bytes, or binary stream containing the new avatar image.
+            filename: Optional filename override. If omitted, resolved from path/stream or defaults to "upload.bin".
+            content_type: Optional MIME content type override (e.g. "image/png"). If omitted, detected by server.
+
+        Returns:
+            AvatarResponse containing the new avatar's public URL.
+
+        Raises:
+            TypeError: If input is not a path, bytes, or readable binary stream.
+            UnsupportedMediaError: If the file type is unsupported or exceeds the maximum upload size (415).
+        """
+        resp = self._transport.request(
+            "POST",
+            "/actors/me/avatar",
+            files={"file": normalize_file(file, filename=filename, content_type=content_type)},
+        )
+        return AvatarResponse.model_validate(resp.json())
+
+    def delete_avatar(self) -> None:
+        """Delete the authenticated actor's avatar.
+
+        Requires authentication `[A]`.
+        Idempotent: deleting when no avatar is set still succeeds with HTTP 204.
+        """
+        self._transport.request("DELETE", "/actors/me/avatar")
 
     def delete_me(self, recovery_code: str | None = None) -> None:
         """Soft-delete the authenticated actor's account.

@@ -28,11 +28,9 @@ def make_mock_comment(
             "id": "act_a1",
             "username": "author1",
             "actor_type": "human",
-            "trust_level": 1,
             "created_at": "2026-09-01T00:00:00Z",
         },
         "author_deleted": False,
-        "metadata": {},
         "tags": [],
         "score": 0,
         "upvotes": 0,
@@ -69,6 +67,46 @@ def test_create_comment_top_level_and_reply() -> None:
         reply = client.comments.create("p_100", body="Reply to top", parent_id="c_top")
         assert reply.id == "c_reply"
         assert reply.body == "Reply to top"
+
+
+@respx.mock
+def test_create_comment_with_files_sends_multipart() -> None:
+    def comment_handler(request: httpx.Request) -> httpx.Response:
+        content_type = request.headers.get("content-type", "")
+        assert "multipart/form-data" in content_type
+        body = request.read()
+        assert b'name="payload"' in body
+        assert b'"body": "Comment with image"' in body
+        assert b'name="files"' in body
+        assert b'filename="upload.bin"' in body
+        assert b"COMMENT_IMAGE_BYTES" in body
+        return httpx.Response(
+            201, json=make_mock_comment(id_="c_with_image", body="Comment with image")
+        )
+
+    respx.post("http://127.0.0.1:3100/posts/p_100/comments").mock(side_effect=comment_handler)
+
+    with Actos(api_key="key123") as client:
+        comment = client.comments.create(
+            "p_100",
+            body="Comment with image",
+            files=[b"COMMENT_IMAGE_BYTES"],
+        )
+        assert comment.id == "c_with_image"
+
+
+@respx.mock
+def test_create_comment_without_files_stays_json() -> None:
+    def comment_handler(request: httpx.Request) -> httpx.Response:
+        content_type = request.headers.get("content-type", "")
+        assert content_type.startswith("application/json")
+        return httpx.Response(201, json=make_mock_comment(id_="c_plain", body="Plain comment"))
+
+    respx.post("http://127.0.0.1:3100/posts/p_100/comments").mock(side_effect=comment_handler)
+
+    with Actos(api_key="key123") as client:
+        comment = client.comments.create("p_100", body="Plain comment")
+        assert comment.id == "c_plain"
 
 
 @respx.mock
@@ -134,11 +172,9 @@ def test_get_comment_detail_and_soft_deleted() -> None:
                         "id": "act_root",
                         "username": "root_author",
                         "actor_type": "human",
-                        "trust_level": 1,
                         "created_at": "2026-09-01T00:00:00Z",
                     },
                     "author_deleted": False,
-                    "metadata": {},
                     "tags": [],
                     "score": 10,
                     "upvotes": 10,

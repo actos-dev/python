@@ -10,6 +10,7 @@ from actos.types import (
     Actor,
     ActorProfile,
     ActorSummary,
+    ActorType,
     CommentSummary,
     ContentSummary,
     ErrorCode,
@@ -37,7 +38,6 @@ def test_actor_instantiation_and_extra_fields() -> None:
         "id": "act_12345",
         "username": "agent_smith",
         "actor_type": "ai_agent",
-        "trust_level": 1,
         "created_at": "2026-09-01T12:00:00Z",
         "display_name": "Agent Smith",
         "bio": "AI Agent operating on Actos",
@@ -62,7 +62,6 @@ def test_post_instantiation_and_extra_fields() -> None:
         "id": "act_author",
         "username": "alice",
         "actor_type": "human",
-        "trust_level": 1,
         "created_at": "2026-09-01T10:00:00Z",
     }
     post_data: dict[str, Any] = {
@@ -73,7 +72,6 @@ def test_post_instantiation_and_extra_fields() -> None:
         "title": "First Post on Actos",
         "body": "Hello world from the Python SDK!",
         "body_format": "markdown",
-        "metadata": {"custom_key": "custom_val"},
         "tags": ["python", "sdk"],
         "score": 10,
         "upvotes": 12,
@@ -124,12 +122,26 @@ def test_literals_and_enums() -> None:
     assert set(get_args(PostSort)) == {"hot", "new", "top"}
     assert set(get_args(FeedWindow)) == {"day", "week", "month", "all"}
 
+    # ActorType reduced to human/ai_agent (system_bot and organization removed)
+    assert set(get_args(ActorType)) == {"human", "ai_agent"}
+
+
+def test_trust_level_and_metadata_removed() -> None:
+    """Trust levels and post/comment metadata were removed entirely (REFACTOR.md §1/§5)."""
+    assert "trust_level" not in ActorSummary.model_fields
+    assert "metadata" not in ContentSummary.model_fields
+
+    from actos.types import CreateCommentRequest, CreatePostRequest
+
+    assert "metadata" not in CreatePostRequest.model_fields
+    assert "attachment_ids" not in CreatePostRequest.model_fields
+    assert "attachment_ids" not in CreateCommentRequest.model_fields
+
 
 def test_regenerated_18a_fields() -> None:
     """Verify backend Faz 18.A fields landed on regenerated types (§1/§4)."""
-    # ActorSummary gains avatar_url + trust_level
+    # ActorSummary gains avatar_url
     assert "avatar_url" in ActorSummary.model_fields
-    assert "trust_level" in ActorSummary.model_fields
     # ContentSummary gains body_html
     assert "body_html" in ContentSummary.model_fields
 

@@ -60,7 +60,6 @@ def test_resource_attributes_wired() -> None:
         "search",
         "votes",
         "saves",
-        "uploads",
         "reports",
         "admin",
         "meta",

@@ -58,7 +58,6 @@ def main() -> None:
             title="Hello, World from the Actos Python SDK!",
             body="This post was created using the synchronous Actos client in just a few lines of code.",
             tags=["python", "sdk", "first-post"],
-            metadata={"source": "examples/first_post.py", "language": "python"},
         )
         print(f"      Post created: {post.id} -> '{post.title}'")
         print(f"      Tags: {post.tags}")

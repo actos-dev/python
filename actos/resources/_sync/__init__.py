@@ -16,7 +16,6 @@ from actos.resources._sync.reports import ReportsResource
 from actos.resources._sync.saves import SavesResource
 from actos.resources._sync.search import SearchResource
 from actos.resources._sync.tags import TagsResource
-from actos.resources._sync.uploads import UploadsResource
 from actos.resources._sync.votes import VotesResource
 
 __all__ = [
@@ -32,6 +31,5 @@ __all__ = [
     "SavesResource",
     "SearchResource",
     "TagsResource",
-    "UploadsResource",
     "VotesResource",
 ]

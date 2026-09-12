@@ -43,9 +43,6 @@ from actos.resources._async import (
     TagsResource as AsyncTagsResource,
 )
 from actos.resources._async import (
-    UploadsResource as AsyncUploadsResource,
-)
-from actos.resources._async import (
     VotesResource as AsyncVotesResource,
 )
 from actos.resources._sync import (
@@ -83,9 +80,6 @@ from actos.resources._sync import (
 )
 from actos.resources._sync import (
     TagsResource as SyncTagsResource,
-)
-from actos.resources._sync import (
-    UploadsResource as SyncUploadsResource,
 )
 from actos.resources._sync import (
     VotesResource as SyncVotesResource,
@@ -138,7 +132,6 @@ class Actos:
         self.search = SyncSearchResource(self._transport)
         self.votes = SyncVotesResource(self._transport)
         self.saves = SyncSavesResource(self._transport)
-        self.uploads = SyncUploadsResource(self._transport)
         self.reports = SyncReportsResource(self._transport)
         self.admin = SyncAdminResource(self._transport)
         self.meta = SyncMetaResource(self._transport)
@@ -217,7 +210,6 @@ class AsyncActos:
         self.search = AsyncSearchResource(self._transport)
         self.votes = AsyncVotesResource(self._transport)
         self.saves = AsyncSavesResource(self._transport)
-        self.uploads = AsyncUploadsResource(self._transport)
         self.reports = AsyncReportsResource(self._transport)
         self.admin = AsyncAdminResource(self._transport)
         self.meta = AsyncMetaResource(self._transport)

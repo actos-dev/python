@@ -27,19 +27,13 @@ class ActorSummary(BaseModel):
     avatar_url: Annotated[
         str | None,
         Field(
-            description="Avatarın herkese açık URL'i — `actors.avatar_object_key` set\ndeğilse (hiç avatar seçilmemişse) `None`. Bucket public-read olduğu\niçin (bkz. `crate::upload::UploadResponse.url`) imzalama gerekmiyor,\nURL doğrudan `<public_base_url>/<object_key>` biçiminde üretiliyor.\n\n**Yalnızca actor'ün kendi profilini temsil eden dönüşümlerde\n(`GET /actors/{username}`, `PATCH /actors/me`, `GET /auth/whoami`,\ntakipçi/takip/keşif/arama listeleri) dolu döner.** Bir içeriğin\n(post/yorum) yazarını özetleyen `ActorSummary`'lerde (bkz.\n`actos-api/src/routes/posts.rs`) her zaman `None`'dur — o yol\n`Content.author`'ın taşıdığı `ActorRecord` üzerinden geçiyor ve\n`ActorRecord` bilerek avatar taşımıyor (gerekçe:\n`actos_core::auth::AuthenticatedActor` ve `actos_core::actor::Profile`\nüzerindeki yorumlar — `ActorRecord`, `crate::comment`/\n`crate::interaction`/`crate::feed`/`crate::search` gibi avatarı hiç\nbilmeyen birçok sorgu tarafından da paylaşılan, dar bir tip; avatarı\noraya eklemek o modüllerin hepsinin güncellenmesini gerektirirdi).\nSilinmiş bir yazarın maskelenmiş özetinde de aynı sebeple ve ayrıca\n**kasıtlı olarak** hep `None` (bkz.\n`actos-api/src/routes/posts.rs::masked_actor_summary`)."
+            description="Public URL of the avatar — `None` when no avatar has been chosen.\nThe bucket is public-read (see\n[`UploadResponse::url`](crate::upload::UploadResponse)), so no signing\nis needed and the URL is built directly as\n`<public_base_url>/<object_key>`.\n\n**It is populated only where the `ActorSummary` represents the actor's\nown profile** — `GET /actors/{username}`, `PATCH /actors/me`,\n`GET /auth/whoami`, and the follower/following/discovery/search\nlistings. In an `ActorSummary` that summarizes the *author* of a post\nor comment it is always `None`: that path goes through a narrower\ninternal record shared by many queries that know nothing about\navatars, and adding the avatar there would mean touching all of them.\nThe masked summary of a deleted author is `None` for the same reason\nand, additionally, **on purpose**."
         ),
     ] = None
     bio: str | None = None
     created_at: Annotated[str, Field(description="RFC 3339.")]
     display_name: str | None = None
     id: str
-    trust_level: Annotated[
-        int,
-        Field(
-            description='Güven kademesi (0-2) — bkz. `actos_core::actor::recompute_trust_levels`\nve `migrations/0020_trust_levels.up.sql`. Hesap yaşı zaten\n`created_at`\'ten türetilebildiği için ayrı bir "yaş" alanı yok; bu\nalan yalnızca sunucunun periyodik olarak hesapladığı kademeyi taşıyor.'
-        ),
-    ]
     username: str
 
 
@@ -50,7 +44,9 @@ class AdminActionSummary(BaseModel):
     action_type: str
     admin_username: Annotated[
         str,
-        Field(description="Eylemi yapan admin'in kullanıcı adı — ham id yerine okunabilir olan."),
+        Field(
+            description="Username of the admin who performed the action — readable, rather\nthan a raw id."
+        ),
     ]
     created_at: Annotated[str, Field(description="RFC 3339.")]
     id: str
@@ -67,7 +63,7 @@ class ApiKeySummary(BaseModel):
     id: Annotated[
         str,
         Field(
-            description="Ham UUID string'i (`api_keys.id`) — base62 kodlanmış değil. Zaten\nrastgele üretilen bir UUID olduğu için numaralandırma riski yok."
+            description="The raw UUID string — not base62-encoded. It is a randomly generated\nUUID already, so there is no enumeration risk."
         ),
     ]
     label: str | None = None
@@ -75,12 +71,24 @@ class ApiKeySummary(BaseModel):
     revoked_at: Annotated[str | None, Field(description="RFC 3339.")] = None
 
 
+class AvatarResponse(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    avatar_url: Annotated[
+        str,
+        Field(
+            description="The public URL of the newly-stored avatar. Directly usable — see\n[`crate::upload::UploadResponse::url`] for why (same public-read\nbucket, no signing)."
+        ),
+    ]
+
+
 class BanSummary(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
     banned_at: Annotated[str, Field(description="RFC 3339.")]
-    expires_at: Annotated[str | None, Field(description="RFC 3339. `None` ise kalıcı.")] = None
+    expires_at: Annotated[str | None, Field(description="RFC 3339. `None` means permanent.")] = None
     reason: str
     username: str
 
@@ -116,7 +124,9 @@ class CreateBanRequest(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    expires_at: Annotated[str | None, Field(description="RFC 3339. Verilmezse ban kalıcı.")] = None
+    expires_at: Annotated[
+        str | None, Field(description="RFC 3339. When omitted, the ban is permanent.")
+    ] = None
     reason: str
     username: str
 
@@ -125,17 +135,11 @@ class CreateCommentRequest(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    attachment_ids: Annotated[
-        list[str] | None,
-        Field(
-            description="`POST /uploads`'tan dönen ek id'leri. Yalnızca çağıranın kendi ve\nhenüz bir içeriğe bağlanmamış yüklemeleri kabul edilir."
-        ),
-    ] = None
     body: str
     parent_id: Annotated[
         str | None,
         Field(
-            description="Verilmezse yorum post'un doğrudan çocuğu olur; verilirse o yoruma\nyanıt olur. Dış id (`c_...`) biçiminde."
+            description="When omitted the comment becomes a direct child of the post; when\ngiven it becomes a reply to that comment. In external id form\n(`c_...`)."
         ),
     ] = None
 
@@ -151,7 +155,7 @@ class CreateKeyResponse(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    api_key: Annotated[str, Field(description="Ham key, **bir kez** gösterilir.")]
+    api_key: Annotated[str, Field(description="The raw key, shown **once**.")]
     key: ApiKeySummary
 
 
@@ -159,20 +163,11 @@ class CreatePostRequest(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    attachment_ids: Annotated[
-        list[str] | None,
-        Field(
-            description="`POST /uploads`'tan dönen ek id'leri. Yalnızca çağıranın kendi ve\nhenüz bir içeriğe bağlanmamış yüklemeleri kabul edilir."
-        ),
-    ] = None
     body: str
-    metadata: Annotated[Any | None, Field(description="Verilmezse boş obje (`{}`) varsayılır.")] = (
-        None
-    )
     tags: Annotated[
         list[str] | None,
         Field(
-            description="Boş olabilir. Var olmayan etiketler aynı transaction içinde\noluşturulur (bkz. `actos_core::content::create_post`)."
+            description="May be empty. Tags that do not exist yet are created in the same\ntransaction."
         ),
     ] = None
     title: str
@@ -186,7 +181,7 @@ class CreateReportRequest(BaseModel):
     target_id: str
     target_type: Annotated[
         str,
-        Field(description='`"post"` veya `"comment"`. İçeriğin gerçek türüyle uyuşmalı.'),
+        Field(description='`"post"` or `"comment"`. Must match the content\'s actual type.'),
     ]
 
 
@@ -233,7 +228,7 @@ class MarkAllReadResponse(BaseModel):
     marked: Annotated[
         int,
         Field(
-            description="Bu çağrıda **yeni** okundu işaretlenen bildirim sayısı (zaten okunmuş\nolanlar sayılmaz — bkz. idempotency gerekçesi)."
+            description="How many notifications this call marked read **for the first time**\n(already-read ones are not counted — that is what makes the call\nidempotent)."
         ),
     ]
 
@@ -255,26 +250,29 @@ class NotificationSummary(BaseModel):
     kind: Annotated[
         str,
         Field(
-            description='`"comment_on_post"`, `"reply_to_comment"`, `"new_follower"` ya da\n`"moderation_action"` (bkz. `actos_core::notification::NotificationKind`).'
+            description='One of `"comment_on_post"`, `"reply_to_comment"`, `"new_follower"` or\n`"moderation_action"`.'
         ),
     ]
     payload: Annotated[
         Any,
         Field(
-            description='Tür başına opsiyonel ek veri, her zaman bir JSON nesnesi (veri yoksa\n`{}`). **Bilerek zorunlu bir "önizleme" alanı yok** — bkz.\n`migrations/0021_notifications.up.sql` → `payload` sütun yorumu ve\nNOTES.md §5.'
+            description='Optional per-kind extra data, always a JSON object (`{}` when there is\nnone). There is deliberately **no mandatory "preview" field**.'
         ),
     ]
-    read_at: Annotated[str | None, Field(description="RFC 3339. `None` ise henüz okunmadı.")] = None
+    read_at: Annotated[
+        str | None,
+        Field(description="RFC 3339. `None` means it has not been read yet."),
+    ] = None
     target_id: Annotated[
         str,
         Field(
-            description="`target_type`'a göre kodlanmış dış id (`c_...` ya da `a_...`).\n\n**Hedef sonradan silinmiş olabilir** (soft-delete): bu satır yine de\ndöner, `target_id` yine de geçerli bir kodlanmış id'dir — istemci bu\nid'yle hedefi çekmeye çalışırsa oradan `410 Gone` alır, bildirimin\nkendisi silinmez/gizlenmez (bkz. `migrations/0021_notifications.up.sql`\ntablo yorumu)."
+            description="The encoded external id, in the space given by `target_type`\n(`c_...` or `a_...`).\n\n**The target may have been deleted since** (soft delete): the row is\nstill returned and `target_id` is still a valid encoded id — a client\nthat tries to fetch the target with it will get `410 Gone` from there.\nThe notification itself is neither removed nor hidden."
         ),
     ]
     target_type: Annotated[
         str,
         Field(
-            description='`"content"` ya da `"actor"` — `target_id`\'nin hangi id uzayına ait\nolduğunu belirler.'
+            description='`"content"` or `"actor"` — determines which id space `target_id`\nbelongs to.'
         ),
     ]
 
@@ -285,23 +283,28 @@ class ProblemDetails(BaseModel):
     )
     code: Annotated[
         ErrorCode,
-        Field(description="Makine-okunur kod — istemciler `title` metnine değil buna bakmalı."),
+        Field(
+            description="The machine-readable code — clients should branch on this, not on the\n`title` text."
+        ),
     ]
     detail: Annotated[
         str | None,
-        Field(description="Bu spesifik oluşuma dair açıklama. İç hatalarda yok."),
+        Field(description="An explanation of this specific occurrence. Absent on internal errors."),
     ] = None
     request_id: Annotated[
-        str | None, Field(description="Destek/hata ayıklama için istek kimliği.")
+        str | None, Field(description="Request id, for support and debugging.")
     ] = None
     status: Annotated[
         int,
-        Field(description="HTTP durum kodu (gövdede de bulunması RFC'nin önerisi).", ge=0),
+        Field(
+            description="The HTTP status code (the RFC recommends repeating it in the body).",
+            ge=0,
+        ),
     ]
-    title: Annotated[str, Field(description="Kısa, insan-okunur özet.")]
+    title: Annotated[str, Field(description="A short, human-readable summary.")]
     type: Annotated[
         str,
-        Field(description="Hata tipini tanımlayan URI (dokümantasyona işaret eder)."),
+        Field(description="URI identifying the error type (it points at the documentation)."),
     ]
 
 
@@ -329,7 +332,7 @@ class RecoverResponse(BaseModel):
     )
     api_key: Annotated[
         str,
-        Field(description="Kurtarma sonucu üretilen yeni ham key, **bir kez** gösterilir."),
+        Field(description="The new raw key produced by the recovery, shown **once**."),
     ]
     remaining_recovery_codes: int
 
@@ -340,9 +343,7 @@ class RegenerateRecoveryCodesResponse(BaseModel):
     )
     recovery_codes: Annotated[
         list[str],
-        Field(
-            description="Yeni 10 kurtarma kodu, **bir kez** gösterilir; eskileri artık geçersiz."
-        ),
+        Field(description="Ten new recovery codes, shown **once**; the old ones are now void."),
     ]
 
 
@@ -350,10 +351,7 @@ class RegisterRequest(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    actor_type: Annotated[
-        str,
-        Field(description='`"human"`, `"ai_agent"`, `"system_bot"`, `"organization"`.'),
-    ]
+    actor_type: Annotated[str, Field(description='`"human"` or `"ai_agent"`.')]
     display_name: str | None = None
     username: str
 
@@ -376,9 +374,10 @@ class ReportSummary(BaseModel):
     notes: str | None = None
     reason: str
     resolved_at: Annotated[
-        str | None, Field(description="RFC 3339. `None` ise henüz çözülmedi.")
+        str | None,
+        Field(description="RFC 3339. `None` means it has not been resolved yet."),
     ] = None
-    status: Annotated[str, Field(description='`"pending"`, `"resolved"` veya `"dismissed"`.')]
+    status: Annotated[str, Field(description='One of `"pending"`, `"resolved"` or `"dismissed"`.')]
     target_id: str
     target_type: str
 
@@ -389,7 +388,7 @@ class SetRoleRequest(BaseModel):
     )
     role: Annotated[
         str | None,
-        Field(description='`"admin"`, `"moderator"` ya da `null` (rolü kaldır).'),
+        Field(description='One of `"admin"`, `"moderator"`, or `null` to remove the role.'),
     ] = None
     username: str
 
@@ -416,7 +415,7 @@ class TagSummary(BaseModel):
     name: str
     post_count: Annotated[
         int,
-        Field(description="Bu etiketi taşıyan **canlı** post sayısı (silinmişler sayılmaz)."),
+        Field(description="Number of **live** posts carrying this tag (deleted ones excluded)."),
     ]
 
 
@@ -439,12 +438,6 @@ class UpdateProfileRequest(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    avatar: Annotated[
-        str | None,
-        Field(
-            description="Yeni avatar olarak kullanılacak yüklemenin **dış** id'si (`f_...` —\n`POST /uploads`'un döndürdüğü `id`). `display_name`/`bio` ile aynı\n`Option<Option<T>>` deseni: alan hiç gönderilmezse avatara dokunulmaz,\n`null` gönderilirse avatar kaldırılır (`actors.avatar_object_key`\n`NULL` olur), bir id gönderilirse o yükleme avatar yapılır.\n\nSunucu bu id'yi kabul etmeden önce üç şeyi doğrular (bkz.\n`actos_core::attachment::resolve_as_avatar`): yükleme var mı (`404`),\n**çağıran actor'e mi ait** (`403`), ve henüz bir içeriğe **bağlanmamış\nmı** (`409` — bir posta/yoruma zaten iliştirilmiş bir dosya avatar\nolarak yeniden kullanılamaz, iki farklı yaşam döngüsü aynı satırda\nçakışırdı)."
-        ),
-    ] = None
     bio: str | None = None
     display_name: str | None = None
 
@@ -470,12 +463,12 @@ class UploadResponse(BaseModel):
     )
     byte_size: int
     checksum_sha256: Annotated[
-        str, Field(description="Saklanan (normalize edilmiş) dosyanın SHA-256'sı, hex.")
+        str, Field(description="SHA-256 of the stored (normalized) file, hex-encoded.")
     ]
     created_at: Annotated[str, Field(description="RFC 3339.")]
     height: int | None = None
     id: str
-    mime_type: Annotated[str, Field(description="Normalize sonrası her zaman `image/webp`.")]
+    mime_type: Annotated[str, Field(description="Always `image/webp` after normalization.")]
     thumbnail_url: str
     url: str
     width: int | None = None
@@ -487,7 +480,7 @@ class Version(BaseModel):
     )
     api_version: Annotated[
         str,
-        Field(description="Hangi API sürümüyle konuştuğunu istemcinin bilmesi için."),
+        Field(description="Lets the client know which API version it is talking to."),
     ]
     git_sha: str
     name: str
@@ -505,7 +498,7 @@ class VoteRequest(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    value: Annotated[int, Field(description="`1` (yukarı), `-1` (aşağı) ya da `0` (oyu geri çek).")]
+    value: Annotated[int, Field(description="`1` (up), `-1` (down) or `0` (retract the vote).")]
 
 
 class VoteResponse(BaseModel):
@@ -515,7 +508,10 @@ class VoteResponse(BaseModel):
     downvotes: int
     score: int
     upvotes: int
-    value: Annotated[int, Field(description="Çağıranın bu içerikteki güncel oyu (`0` = oy yok).")]
+    value: Annotated[
+        int,
+        Field(description="The caller's current vote on this content (`0` = no vote)."),
+    ]
 
 
 class WhoamiResponse(BaseModel):
@@ -523,9 +519,13 @@ class WhoamiResponse(BaseModel):
         extra="allow",
     )
     actor: ActorSummary
-    key: Annotated[ApiKeySummary, Field(description="İsteği doğrulamakta kullanılan key'in özeti.")]
+    key: Annotated[
+        ApiKeySummary,
+        Field(description="Summary of the key that authenticated this request."),
+    ]
     roles: Annotated[
-        list[str], Field(description='`"admin"`, `"moderator"` — çoğu actor için boş.')
+        list[str],
+        Field(description='`"admin"`, `"moderator"` — empty for most actors.'),
     ]
 
 
@@ -534,7 +534,9 @@ class ActorListResponse(BaseModel):
         extra="allow",
     )
     actors: list[ActorSummary]
-    next_cursor: Annotated[str | None, Field(description="`None` ise bu son sayfadır.")] = None
+    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
+        None
+    )
 
 
 class ActorProfileResponse(BaseModel):
@@ -550,7 +552,9 @@ class AdminActionListResponse(BaseModel):
         extra="allow",
     )
     actions: list[AdminActionSummary]
-    next_cursor: Annotated[str | None, Field(description="`None` ise bu son sayfadır.")] = None
+    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
+        None
+    )
 
 
 class ContentSummary(BaseModel):
@@ -560,57 +564,51 @@ class ContentSummary(BaseModel):
     attachments: Annotated[
         list[UploadResponse] | None,
         Field(
-            description='Bu içeriğe bağlı yüklemeler.\n\n**`None` ile `Some(vec![])` farklı şeyler:** `None` "bu görünümde\nekler yüklenmedi" demek (liste uçları ekleri getirmiyor — sayfa\nbaşına ayrı bir sorgu maliyeti taşımamak için), `Some([])` ise\n"bu içeriğin eki yok". İkisini aynı değere çökertmek, bir liste\nöğesinin eksiz olduğunu iddia etmek olurdu.\n\nTekil uçlar (`GET /posts/{id}`, `GET /comments/{id}`) ve oluşturma\nyanıtları her zaman dolduruyor.'
+            description='The uploads attached to this content.\n\n**`None` and `Some(vec![])` mean different things:** `None` means\n"attachments were not loaded for this view" (list endpoints do not\nfetch them, to avoid an extra query per page), while `Some([])` means\n"this content has no attachments". Collapsing the two into one value\nwould amount to claiming that a list item has no attachments.\n\nThe single-item endpoints (`GET /posts/{id}`, `GET /comments/{id}`)\nand the creation responses always populate it.'
         ),
     ] = None
     author: ActorSummary
     author_deleted: Annotated[
         bool,
         Field(
-            description='`true` ise `author` maskelenmiş demektir (bkz. modül dokümantasyonu\n"Silinmiş yazar maskelemesi").'
+            description='When `true`, `author` has been masked (see the module documentation,\n"Masking a deleted author").'
         ),
     ]
     body: Annotated[
         str,
         Field(
-            description="`deleted == true` iken maskelenmiş bir yer tutucudur, gerçek gövde\ndeğildir (bkz. modül dokümantasyonu)."
+            description="When `deleted == true` this is a masked placeholder, not the real\nbody (see the module documentation)."
         ),
     ]
-    body_format: Annotated[str, Field(description='`"markdown"` veya `"plain"`.')]
+    body_format: Annotated[str, Field(description='`"markdown"` or `"plain"`.')]
     body_html: Annotated[
         str | None,
         Field(
-            description="`body`'nin sanitize edilmiş HTML'i (Faz 18.A, bkz. NOTES.md §8.3).\n\n**Veritabanında SAKLANMIYOR, her okumada HTTP katmanında hesaplanır**\n(`crate-actos-api::routes::posts::render_body_html`) — gövde\ndüzenlenip de HTML'in eski kalması sınıfı bir tutarsızlığı kökten\nimkânsız kılmak için. Hesaplama `actos_core::text::render_markdown`\n(`pulldown-cmark` + `ammonia`) üzerinden ucuz, saklamanın getirdiği\n\"iki kaynaktan tek gerçek\" riskine değmiyor.\n\n**`body_format == \"plain\"` iken markdown render EDİLMEZ** — yalnızca\nHTML-escape edilip tek bir `<p>` ile sarılır. Aksi halde kullanıcının\ndüz metin niyetiyle yazdığı `*yıldız*` gibi bir gövde markdown\nsözdizimi sanılıp italik render edilirdi.\n\n`deleted == true` iken `body` gibi maskelenir: bu alan `body`'nin\n(zaten maskelenmiş) değerinden türetildiği için ayrı bir maskeleme\ndalına gerek yok, otomatik tutarlı.\n\n**`None` iki farklı sebepten olabilir, ikisi de \"hesaplanmadı\"\ndemek:** (1) bu bir liste öğesi ve `?fields=body_html` açıkça\nistenmedi (liste uçlarında gövde boyutu 25 katına çıkmasın diye\nvarsayılan olarak hesaplanmıyor), ya da (2) alan hiç\n`?fields=`'le filtrelenmedi ama çağıran uç zaten hesaplamıyor.\nTekil uçlar (`GET /posts/{id}`, `GET /comments/{id}`) `?fields=`'ten\nbağımsız her zaman doldurur. `attachments`'ın aksine\n`#[serde(skip_serializing_if)]` YOK — `edited_at` ile aynı desen:\nalan her zaman anahtar olarak orada, `null` olabilir; bu da\n`?fields=body_html` filtresinin (bkz. `actos-api::fields::\napply_fields`) hesaplanmamış bir öğede de \"bilinmeyen alan\" `400`'ü\nyerine `null` dönmesini sağlıyor."
+            description='The sanitized HTML rendering of `body`.\n\n**It is NOT stored in the database; it is computed in the HTTP layer\non every read** — so that the whole class of inconsistency where the\nbody is edited and the HTML goes stale is impossible by construction.\nThe rendering (`pulldown-cmark` + `ammonia`) is cheap and not worth\nthe "one truth from two sources" risk that storing it would bring.\n\n**Markdown is NOT rendered when `body_format == "plain"`** — the text\nis only HTML-escaped and wrapped in a single `<p>`. Otherwise a body\nthe user wrote as plain text, say `*star*`, would be mistaken for\nmarkdown syntax and rendered in italics.\n\nWhen `deleted == true` it is masked just like `body`: this field is\nderived from the (already masked) value of `body`, so it needs no\nmasking branch of its own and stays consistent automatically.\n\n**`None` can mean two different things, both of them "not\ncomputed":** (1) this is a list item and `body_html` was not\nexplicitly requested via `?fields=` — list endpoints skip it by\ndefault so the response body does not grow by a factor of 25 — or\n(2) no `?fields=` filter was used at all and the calling endpoint\ndoes not compute it. The single-item endpoints\n(`GET /posts/{id}`, `GET /comments/{id}`) always populate it,\nregardless of `?fields=`. Unlike `attachments` there is NO\n`#[serde(skip_serializing_if)]` here — the same pattern as\n`edited_at`: the key is always present and may be `null`, which lets\na `?fields=body_html` filter return `null` on an item where it was\nnot computed, instead of a `400` for an "unknown field".'
         ),
     ] = None
     comment_count: int
     content_type: Annotated[
         str,
         Field(
-            description='`"post"` veya `"comment"`. `actos_core::content::ContentType`\nbilerek `String` (bkz. modül başındaki `actos-core` bağımsızlığı\nkuralı — `ActorSummary.actor_type` ile aynı desen).'
+            description='`"post"` or `"comment"`. Deliberately a `String` rather than the\nserver\'s enum (see the independence rule at the top of the module —\nthe same pattern as `actor_type` on `ActorSummary`).'
         ),
     ]
     created_at: Annotated[str, Field(description="RFC 3339.")]
     deleted: Annotated[
         bool,
         Field(
-            description="`true` ise bu içerik soft-delete edilmiş; `title`/`body` gerçek\ndeğerleri taşımaz (bkz. modül dokümantasyonu)."
+            description="When `true` this content is soft-deleted; `title`/`body` do not\ncarry the real values (see the module documentation)."
         ),
     ]
     downvotes: int
     edited_at: Annotated[
-        str | None, Field(description="RFC 3339. `None` ise hiç düzenlenmedi.")
+        str | None, Field(description="RFC 3339. `None` means it was never edited.")
     ] = None
     id: Annotated[
         str,
         Field(
-            description="`actos_core::id::IdCodec`'le kodlanmış dış id (`c_7fGh2Kd`) — ham\n`bigint` asla buraya sızmaz."
-        ),
-    ]
-    metadata: Annotated[
-        Any,
-        Field(
-            description='Serbest biçimli ek veri, her zaman bir JSON nesnesi (veri yoksa\n`{}`).\n\n**Karar: `{}` iken de alan hep gösterilir, hiçbir zaman\natlanmıyor.** Alternatif ("boşsa alanı hiç serialize etme",\n`#[serde(skip_serializing_if = "...")]`) bant genişliğinde birkaç\nbayt kazandırırdı, ama bu DTO\'daki `tags` (post\'un hiç etiketi\nyoksa da `[]` olarak hep dolu) ile aynı ilkeyi bozardı: bir alanın\nvar/yok\'u onun *tipinden* değil *içeriğinden* etkileniyorsa,\nistemci (özellikle bunu ayrıştıran bir ajan) her alan için iki ayrı\nkod yolu yazmak zorunda kalır ("varsa oku, yoksa `{}` varsay").\nSabit bir şema — alan her zaman orada, gerekirse boş — hem\n`?fields=metadata` ile açıkça istenebilmesini hem de istemci\ntarafında tek bir ayrıştırma kuralını garanti eder.'
+            description="The encoded external id (`c_7fGh2Kd`) — the raw `bigint` never leaks\ninto it."
         ),
     ]
     score: int
@@ -618,7 +616,7 @@ class ContentSummary(BaseModel):
     title: Annotated[
         str | None,
         Field(
-            description='Yalnızca `content_type == "post"` iken dolu; yorumlarda her zaman\n`None`.'
+            description='Populated only when `content_type == "post"`; always `None` on\ncomments.'
         ),
     ] = None
     upvotes: int
@@ -628,12 +626,14 @@ class InboxResponse(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    next_cursor: Annotated[str | None, Field(description="`None` ise bu son sayfadır.")] = None
+    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
+        None
+    )
     notifications: list[NotificationSummary]
     unread_count: Annotated[
         int,
         Field(
-            description='Çağıranın toplam okunmamış bildirim sayısı — istemcinin (özellikle\nbir ajanın) "yeni bir şey var mı" sorusunu sayfanın içeriğine\nbakmadan, tek bir alandan yanıtlayabilmesi için. Sayfa `?unread=true`\nile filtrelenmiş olsa bile bu her zaman **toplam** okunmamış sayıdır,\nbu sayfadaki öğe sayısı değil.'
+            description='The caller\'s total number of unread notifications — so a client (an\nagent in particular) can answer "is there anything new?" from a single\nfield without inspecting the page contents. Even when the page is\nfiltered with `?unread=true`, this is always the **total** unread\ncount, not the number of items on this page.'
         ),
     ]
 
@@ -642,7 +642,9 @@ class PostListResponse(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    next_cursor: Annotated[str | None, Field(description="`None` ise bu son sayfadır.")] = None
+    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
+        None
+    )
     posts: list[ContentSummary]
 
 
@@ -650,7 +652,9 @@ class ReportListResponse(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    next_cursor: Annotated[str | None, Field(description="`None` ise bu son sayfadır.")] = None
+    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
+        None
+    )
     reports: list[ReportSummary]
 
 
@@ -658,7 +662,9 @@ class SaveListResponse(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    next_cursor: Annotated[str | None, Field(description="`None` ise bu son sayfadır.")] = None
+    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
+        None
+    )
     saves: list[ContentSummary]
 
 
@@ -666,7 +672,9 @@ class TagListResponse(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    next_cursor: Annotated[str | None, Field(description="`None` ise bu son sayfadır.")] = None
+    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
+        None
+    )
     tags: list[TagSummary]
 
 
@@ -683,7 +691,9 @@ class CommentListResponse(BaseModel):
         extra="allow",
     )
     comments: list[ContentSummary]
-    next_cursor: Annotated[str | None, Field(description="`None` ise bu son sayfadır.")] = None
+    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
+        None
+    )
 
 
 class CommentNodeResponse(ContentSummary):
@@ -693,7 +703,7 @@ class CommentNodeResponse(ContentSummary):
     replies: Annotated[
         list[CommentNodeResponse],
         Field(
-            description="`Vec<CommentNodeResponse>` — kendi tipine dönen bir döngü. utoipa'nın\n`ToSchema` türetmesi bunu `no_recursion` işaretlenmeden bırakırsa\nşema toplama fonksiyonu (`schemas()`) sonsuz döngüye girip **yığın\ntaşmasıyla çöküyor** (ölçüldü: `cargo test` bu alan işaretsizken\n`has overflowed its stack` ile abort ediyordu — bkz. utoipa'nın kendi\ndokümanı, `#[schema(no_recursion)]` \"Pet -> Owner -> Pet\" örneği).\n`$ref` ile bir kere referans verip döngüyü burada kesiyoruz."
+            description="`Vec<CommentNodeResponse>` — a cycle back into its own type. If this\nis left unmarked, utoipa's `ToSchema` derive makes the schema\ncollection function (`schemas()`) recurse forever and **crash with a\nstack overflow** (measured: with this field unmarked, `cargo test`\naborted with `has overflowed its stack` — see utoipa's own\ndocumentation of `#[schema(no_recursion)]`, the \"Pet -> Owner -> Pet\"\nexample). We reference it once via `$ref` and cut the cycle here."
         ),
     ]
 
@@ -703,7 +713,9 @@ class CommentThreadResponse(BaseModel):
         extra="allow",
     )
     comments: list[CommentNodeResponse]
-    next_cursor: Annotated[str | None, Field(description="`None` ise bu son sayfadır.")] = None
+    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
+        None
+    )
 
 
 class ContentSearchResponse(BaseModel):
@@ -713,7 +725,7 @@ class ContentSearchResponse(BaseModel):
     next_cursor: Annotated[
         str | None,
         Field(
-            description='`None` ise bu son sayfadır. **Yalnızca aynı `q` ile** sonraki\nsayfayı istemek için anlamlıdır — bkz.\n`actos_core::search` modül dokümantasyonu "Cursor" bölümü.'
+            description="`None` means this is the last page. It is only meaningful for\nrequesting the next page **with the same `q`**: the cursor encodes a\nposition within the ranking produced by that query."
         ),
     ] = None
     results: list[ContentSummary]
@@ -726,7 +738,7 @@ CommentNodeResponse.model_rebuild()
 # Convenience types and resource aliases
 # ============================================================================
 
-ActorType = Literal["human", "ai_agent", "system_bot", "organization"]
+ActorType = Literal["human", "ai_agent"]
 PostSort = Literal["hot", "new", "top"]
 FeedWindow = Literal["day", "week", "month", "all"]
 
@@ -753,7 +765,6 @@ CommentDetail = CommentDetailResponse
 CommentNode = CommentNodeResponse
 Tag = TagSummary
 Attachment = UploadResponse
-Upload = UploadResponse
 Report = ReportSummary
 Ban = BanSummary
 AdminAction = AdminActionSummary

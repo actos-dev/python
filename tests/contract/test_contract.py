@@ -52,7 +52,6 @@ def make_mock_post(
             "created_at": "2026-09-01T00:00:00Z",
         },
         "author_deleted": False,
-        "metadata": {},
         "tags": [],
         "score": score,
         "upvotes": score,
@@ -80,7 +79,6 @@ def test_contract_1_single_entrypoint() -> None:
         assert hasattr(client, "search")
         assert hasattr(client, "votes")
         assert hasattr(client, "saves")
-        assert hasattr(client, "uploads")
         assert hasattr(client, "reports")
         assert hasattr(client, "admin")
         assert hasattr(client.admin, "reports")
@@ -101,7 +99,6 @@ def test_contract_1_single_entrypoint() -> None:
     assert hasattr(async_client, "search")
     assert hasattr(async_client, "votes")
     assert hasattr(async_client, "saves")
-    assert hasattr(async_client, "uploads")
     assert hasattr(async_client, "reports")
     assert hasattr(async_client, "admin")
     assert hasattr(async_client.admin, "reports")

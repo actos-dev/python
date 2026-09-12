@@ -4,15 +4,19 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
+from actos._files import normalize_file
 from actos.resources._sync.base import BaseResource
 from actos.types import Post
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+
+    from actos._files import FileInput
 
 _DEFAULT = object()
 
@@ -26,8 +30,7 @@ class PostsResource(BaseResource):
         body: str,
         *,
         tags: Sequence[str] | None = None,
-        attachments: Sequence[str] | None = None,
-        metadata: dict[str, Any] | None = None,
+        files: Sequence[FileInput] | None = None,
         idempotency_key: str | object | None = _DEFAULT,
     ) -> Post:
         """Create a new post.
@@ -40,12 +43,18 @@ class PostsResource(BaseResource):
             - To disable idempotency headers completely, pass `idempotency_key=None`. Note that requests
               without an idempotency key will not be retried on 5xx errors to prevent duplicate posts (§2.6).
 
+        Images travel with the post itself; there is no separate upload step
+        (REFACTOR.md §4). When `files` is omitted the request is sent as plain
+        `application/json`, exactly as when there are no images. When `files` is
+        given, the request is sent as `multipart/form-data` with the same JSON
+        body carried in a part named `payload`, plus up to four `files` parts.
+
         Args:
             title: Post title.
             body: Post text / markdown content.
             tags: Optional list of tag names.
-            attachments: Optional list of attachment upload IDs.
-            metadata: Optional arbitrary JSON dictionary preserved verbatim.
+            files: Optional list of up to 4 image files (path, bytes, or binary
+                stream) to attach to the post.
             idempotency_key: Unique idempotency key string, None to disable, or omitted for auto-UUID.
 
         Returns:
@@ -64,17 +73,22 @@ class PostsResource(BaseResource):
         }
         if tags is not None:
             payload["tags"] = list(tags)
-        if attachments is not None:
-            payload["attachments"] = list(attachments)
-        if metadata is not None:
-            payload["metadata"] = metadata
 
-        resp = self._transport.request(
-            "POST",
-            "/posts",
-            json=payload,
-            idempotency_key=actual_key,
-        )
+        if files:
+            resp = self._transport.request(
+                "POST",
+                "/posts",
+                data={"payload": json.dumps(payload)},
+                files=[("files", normalize_file(f)) for f in files],
+                idempotency_key=actual_key,
+            )
+        else:
+            resp = self._transport.request(
+                "POST",
+                "/posts",
+                json=payload,
+                idempotency_key=actual_key,
+            )
         return Post.model_validate(resp.json())
 
     def get(

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import re
 import uuid
 from typing import Any
@@ -26,6 +27,7 @@ def make_mock_post(
     id_: str = "post_123",
     title: str = "Test Title",
     body: str = "Test Body",
+    attachments: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     return {
         "id": id_,
@@ -37,11 +39,9 @@ def make_mock_post(
             "id": "act_a1",
             "username": "author1",
             "actor_type": "human",
-            "trust_level": 1,
             "created_at": "2026-09-01T00:00:00Z",
         },
         "author_deleted": False,
-        "metadata": {},
         "tags": [],
         "score": 0,
         "upvotes": 0,
@@ -49,6 +49,22 @@ def make_mock_post(
         "comment_count": 0,
         "created_at": "2026-09-01T00:00:00Z",
         "deleted": False,
+        "attachments": attachments,
+    }
+
+
+def make_mock_attachment(
+    id_: str = "f_att1",
+    url: str = "http://cdn.actos.test/f_att1.webp",
+) -> dict[str, Any]:
+    return {
+        "id": id_,
+        "url": url,
+        "thumbnail_url": url,
+        "mime_type": "image/webp",
+        "byte_size": 1024,
+        "checksum_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "created_at": "2026-09-01T00:00:00Z",
     }
 
 
@@ -265,3 +281,89 @@ async def test_async_post_crud_lifecycle() -> None:
         assert updated.title == "Async Post Updated"
 
         await client.posts.delete(post_id)
+
+
+# ============================================================================
+# Post creation with files (REFACTOR.md §4: images travel with the content)
+# ============================================================================
+
+
+@respx.mock
+def test_create_post_with_files_sends_multipart_sync() -> None:
+    def post_handler(request: httpx.Request) -> httpx.Response:
+        content_type = request.headers.get("content-type", "")
+        assert "multipart/form-data" in content_type
+        body = request.read()
+        assert b'name="payload"' in body
+        assert b'"title": "With Image"' in body
+        assert b'name="files"' in body
+        assert b'filename="upload.bin"' in body
+        assert b"RAW_IMAGE_BYTES" in body
+        return httpx.Response(
+            201,
+            json=make_mock_post(
+                id_="p_with_files",
+                title="With Image",
+                attachments=[make_mock_attachment()],
+            ),
+        )
+
+    respx.post("http://127.0.0.1:3100/posts").mock(side_effect=post_handler)
+
+    with Actos(api_key="key123") as client:
+        post = client.posts.create(
+            title="With Image",
+            body="Look at this",
+            files=[b"RAW_IMAGE_BYTES"],
+        )
+        assert post.id == "p_with_files"
+        assert post.attachments is not None
+        assert post.attachments[0].id == "f_att1"
+
+
+@respx.mock
+def test_create_post_without_files_stays_json_sync() -> None:
+    def post_handler(request: httpx.Request) -> httpx.Response:
+        content_type = request.headers.get("content-type", "")
+        assert content_type.startswith("application/json")
+        return httpx.Response(201, json=make_mock_post(title="No Image"))
+
+    respx.post("http://127.0.0.1:3100/posts").mock(side_effect=post_handler)
+
+    with Actos(api_key="key123") as client:
+        post = client.posts.create(title="No Image", body="Body")
+        assert post.title == "No Image"
+
+
+@respx.mock
+@pytest.mark.asyncio
+async def test_create_post_with_files_sends_multipart_async() -> None:
+    stream = io.BytesIO(b"ASYNC_IMAGE_BYTES")
+
+    def post_handler(request: httpx.Request) -> httpx.Response:
+        content_type = request.headers.get("content-type", "")
+        assert "multipart/form-data" in content_type
+        body = request.read()
+        assert b'name="payload"' in body
+        assert b'name="files"' in body
+        assert b"ASYNC_IMAGE_BYTES" in body
+        return httpx.Response(
+            201,
+            json=make_mock_post(
+                id_="p_async_files",
+                title="Async With Image",
+                attachments=[make_mock_attachment(id_="f_att2")],
+            ),
+        )
+
+    respx.post("http://127.0.0.1:3100/posts").mock(side_effect=post_handler)
+
+    async with AsyncActos(api_key="key123") as client:
+        post = await client.posts.create(
+            title="Async With Image",
+            body="Look at this",
+            files=[stream],
+        )
+        assert post.id == "p_async_files"
+        assert post.attachments is not None
+        assert post.attachments[0].id == "f_att2"

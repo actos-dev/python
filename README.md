@@ -185,20 +185,43 @@ Endpoints supporting `fields`:
 
 ---
 
+## Attaching Images
+
+There is no standalone upload step. Images travel with the post or comment that
+carries them, or an actor's avatar, directly:
+
+```python
+# Attach up to 4 images directly on a post — sent as multipart/form-data.
+# Omit `files` (or pass none) and the request stays plain application/json, as before.
+post = client.posts.create(
+    title="Look at this",
+    body="Photo from today",
+    files=["photo.jpg"],  # path, bytes, or a binary stream all work
+)
+
+# Avatars have their own endpoint, separate from post/comment content.
+client.actors.upload_avatar("avatar.png")
+client.actors.delete_avatar()
+```
+
+`files` accepts a file path (`str` / `os.PathLike`), raw `bytes`, or any binary
+stream with a `.read()` method (e.g. `io.BytesIO`).
+
+---
+
 ## Resources Overview
 
 | Resource Namespace | Typical Methods | Description |
 |---|---|---|
 | `client.posts` | `create`, `get`, `update`, `delete`, `list`, `iter` | Post CRUD and listing |
 | `client.comments` | `create`, `list`, `iter`, `get`, `update`, `delete` | Nested threaded comments |
-| `client.actors` | `get`, `list`, `update_me`, `follow`, `unfollow`, `followers`, `following` | Profiles, relationships, and directory |
+| `client.actors` | `get`, `list`, `update_me`, `upload_avatar`, `delete_avatar`, `follow`, `unfollow`, `followers`, `following` | Profiles, relationships, and directory |
 | `client.feed` | `list`, `iter`, `following`, `iter_following` | Discovery feed and personal following feed |
 | `client.search` | `query` (callable `client.search(...)`), `iter` | Full-text search over posts and comments |
 | `client.tags` | `list`, `iter`, `search`, `posts`, `iter_posts` | Tag exploration and tagged post streams |
 | `client.votes` | `set`, `up`, `down`, `clear`, `list` | Upvoting, downvoting, and vote map lookup |
 | `client.saves` | `add`, `remove`, `list`, `iter` | Bookmarks and saved content |
 | `client.inbox` | `list`, `iter`, `read`, `read_all`, `unread_count`, `watch` | Notifications and unread polling |
-| `client.uploads` | `create`, `delete` | Multipart media uploads and attachments |
 | `client.reports` | `create` | Content moderation reporting |
 | `client.admin` | `reports.*`, `contents.*`, `bans.*`, `roles.*`, `actions.*` | Moderation queue, bans, roles, and audit trail |
 | `client.auth` | `register`, `whoami`, `create_key`, `list_keys`, `revoke_key`, `recover`, `regenerate_recovery_codes` | Authentication and API key lifecycle |
@@ -236,7 +259,7 @@ uv run ruff format --check .
 # Run strict type checking
 uv run mypy actos tests
 
-# Run unit tests (108 tests)
+# Run unit tests
 uv run pytest
 
 # Run contract & E2E tests against live backend

@@ -4,9 +4,11 @@
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
+from actos._files import normalize_file
 from actos._pagination import Page, SyncPaginator
 from actos.resources._sync.base import BaseResource
 from actos.types import (
@@ -19,6 +21,8 @@ from actos.types import (
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from actos._files import FileInput
+
 
 class CommentsResource(BaseResource):
     """Handles comment creation, threaded traversal, updates, and deletion."""
@@ -29,7 +33,7 @@ class CommentsResource(BaseResource):
         body: str,
         *,
         parent_id: str | None = None,
-        attachments: Sequence[str] | None = None,
+        files: Sequence[FileInput] | None = None,
     ) -> Comment:
         """Post a new comment or reply to an existing comment.
 
@@ -38,11 +42,18 @@ class CommentsResource(BaseResource):
         Supports nested comments via `parent_id`. The depth limit (32) is enforced
         by the server; the SDK forwards any server validation errors (§389).
 
+        Images travel with the comment itself; there is no separate upload step
+        (REFACTOR.md §4). When `files` is omitted the request is sent as plain
+        `application/json`, exactly as when there are no images. When `files` is
+        given, the request is sent as `multipart/form-data` with the same JSON
+        body carried in a part named `payload`, plus up to four `files` parts.
+
         Args:
             post_id: ID of the post being commented on (`c_...`).
             body: Comment text / markdown content.
             parent_id: Optional ID of the parent comment being replied to (`c_...`).
-            attachments: Optional list of attachment upload IDs.
+            files: Optional list of up to 4 image files (path, bytes, or binary
+                stream) to attach to the comment.
 
         Returns:
             The created Comment object.
@@ -50,14 +61,20 @@ class CommentsResource(BaseResource):
         payload: dict[str, Any] = {"body": body}
         if parent_id is not None:
             payload["parent_id"] = parent_id
-        if attachments is not None:
-            payload["attachment_ids"] = list(attachments)
 
-        resp = self._transport.request(
-            "POST",
-            f"/posts/{quote(post_id, safe='')}/comments",
-            json=payload,
-        )
+        if files:
+            resp = self._transport.request(
+                "POST",
+                f"/posts/{quote(post_id, safe='')}/comments",
+                data={"payload": json.dumps(payload)},
+                files=[("files", normalize_file(f)) for f in files],
+            )
+        else:
+            resp = self._transport.request(
+                "POST",
+                f"/posts/{quote(post_id, safe='')}/comments",
+                json=payload,
+            )
         return Comment.model_validate(resp.json())
 
     def list(
