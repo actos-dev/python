@@ -85,9 +85,7 @@ class InboxResource(BaseResource):
         Returns:
             AsyncPaginator yielding NotificationSummary objects one by one.
         """
-        return AsyncPaginator(
-            lambda cursor: self.list(unread=unread, limit=limit, cursor=cursor)
-        )
+        return AsyncPaginator(lambda cursor: self.list(unread=unread, limit=limit, cursor=cursor))
 
     async def read(self, notification_id: str) -> None:
         """Mark a single notification as read.

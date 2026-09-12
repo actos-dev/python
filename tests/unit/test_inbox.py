@@ -41,9 +41,7 @@ def test_inbox_list_and_iter_sync() -> None:
         },
     )
     # Page 2
-    respx.get(
-        "http://127.0.0.1:3100/me/inbox?unread=true&limit=2&cursor=cur_in_2"
-    ).respond(
+    respx.get("http://127.0.0.1:3100/me/inbox?unread=true&limit=2&cursor=cur_in_2").respond(
         200,
         json={
             "notifications": [make_mock_notification("n_3")],
@@ -84,9 +82,7 @@ def test_inbox_read_and_read_all_sync() -> None:
     # More specific (cursor-bearing) route MUST be registered first: respx matches
     # in registration order, and the bare "/me/inbox/read" route would otherwise
     # swallow the cursor request and return the wrong count.
-    respx.post("http://127.0.0.1:3100/me/inbox/read?cursor=cur_x").respond(
-        200, json={"marked": 2}
-    )
+    respx.post("http://127.0.0.1:3100/me/inbox/read?cursor=cur_x").respond(200, json={"marked": 2})
     respx.post("http://127.0.0.1:3100/me/inbox/read").respond(200, json={"marked": 3})
 
     with Actos(api_key="key123") as client:
@@ -158,9 +154,7 @@ async def test_inbox_watch_dedupes_and_streams() -> None:
             },
         )
 
-    respx.get("http://127.0.0.1:3100/me/inbox?unread=true").mock(
-        side_effect=handler
-    )
+    respx.get("http://127.0.0.1:3100/me/inbox?unread=true").mock(side_effect=handler)
 
     async with AsyncActos(api_key="key123") as client:
         seen: list[str] = []
