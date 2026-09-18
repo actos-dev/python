@@ -88,6 +88,10 @@ class BanSummary(BaseModel):
         extra="allow",
     )
     banned_at: Annotated[str, Field(description="RFC 3339.")]
+    community: Annotated[
+        str | None,
+        Field(description="Name of the community this ban applies to; `None` means platform-wide."),
+    ] = None
     expires_at: Annotated[str | None, Field(description="RFC 3339. `None` means permanent.")] = None
     reason: str
     username: str
@@ -120,10 +124,89 @@ class Check(RootModel[Check1 | Check2]):
     root: Check1 | Check2
 
 
+class CommunityMemberSummary(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    actor: ActorSummary
+    joined_at: Annotated[
+        str,
+        Field(
+            description="RFC 3339. The list is ordered by this ascending (longest-serving\nfirst) — see `actos_core::community::list_members`."
+        ),
+    ]
+
+
+class CommunityRefSummary(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    id: Annotated[
+        str,
+        Field(description="The encoded external id (`m_...`) — the raw `bigint` never leaks."),
+    ]
+    name: str
+
+
+class CommunitySummary(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    created_at: Annotated[str, Field(description="RFC 3339.")]
+    description: Annotated[
+        str,
+        Field(
+            description="Markdown. The server does not render it; clients decide how to show\nit (COMMUNITY_PLAN.md §11)."
+        ),
+    ]
+    id: Annotated[str, Field(description="The encoded external id (`m_...`).")]
+    is_member: Annotated[
+        bool,
+        Field(
+            description="Whether the requesting actor is a member. `false` for anonymous\nrequests, and `false` on directory listings (there is no actor to\nask about)."
+        ),
+    ]
+    member_count: int
+    name: str
+    owner: Annotated[ActorSummary, Field(description="The community's single owner.")]
+    post_count: int
+    updated_at: Annotated[str, Field(description="RFC 3339.")]
+    visibility: Annotated[
+        str,
+        Field(
+            description='`"public"` or `"private"`. A `private` community a viewer may not\nsee inside returns a cover: the same name and description, but\n`is_member = false` and both counts zero.'
+        ),
+    ]
+
+
+class CreateApplicationRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    reason: Annotated[
+        str,
+        Field(
+            description="Why the applicant wants in. 1-2000 characters; this is the whole\nthing the moderators have to judge."
+        ),
+    ]
+
+
 class CreateBanRequest(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
+    community: Annotated[
+        str | None,
+        Field(
+            description="Community name for a community-scoped ban. Omitted or `null` means a\nplatform-wide ban."
+        ),
+    ] = None
+    delete_posts: Annotated[
+        bool | None,
+        Field(
+            description="Also queue the deletion of this actor's posts in the community.\nOnly valid together with `community`; rejected with 400 otherwise."
+        ),
+    ] = None
     expires_at: Annotated[
         str | None, Field(description="RFC 3339. When omitted, the ban is permanent.")
     ] = None
@@ -142,6 +225,27 @@ class CreateCommentRequest(BaseModel):
             description="When omitted the comment becomes a direct child of the post; when\ngiven it becomes a reply to that comment. In external id form\n(`c_...`)."
         ),
     ] = None
+
+
+class CreateCommunityRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    description: Annotated[
+        str,
+        Field(description="Markdown; stored as text and length-validated (1-10000 characters)."),
+    ]
+    name: str
+    visibility: Annotated[str | None, Field(description='`"public"` (default) or `"private"`.')] = (
+        None
+    )
+
+
+class CreateInvitationRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    username: str
 
 
 class CreateKeyRequest(BaseModel):
@@ -164,6 +268,18 @@ class CreatePostRequest(BaseModel):
         extra="allow",
     )
     body: str
+    community: Annotated[
+        str | None,
+        Field(
+            description="Name of the community to post into. Omitted means an independent\npost. When given, the author must be a member of that community\n(public or private) or the request is `403`; a name that does not\nexist is `404`."
+        ),
+    ] = None
+    cross_post_source: Annotated[
+        str | None,
+        Field(
+            description="External content id (`c_...`) to cross-post instead of writing a\ntitle/body (COMMUNITY_PLAN.md §8). When present, `title` and `body`\nare **accepted but ignored** (the acceptance is deliberate: it lets a\ngeneric client send its usual payload and add one field). The new post\nis a reference to the source, resolved at read time.\n\n  * A source that does not exist, or that the creator cannot see, is\n    `404`.\n  * A source in a private community is `403` even for a member of it —\n    nothing leaves a private community.\n  * A deleted source is `410`.\n  * A source that is not a post, or is itself a cross-post, is `400`\n    (depth is capped at one level)."
+        ),
+    ] = None
     tags: Annotated[
         list[str] | None,
         Field(
@@ -183,6 +299,24 @@ class CreateReportRequest(BaseModel):
         str,
         Field(description='`"post"` or `"comment"`. Must match the content\'s actual type.'),
     ]
+
+
+class CrossPostPreviewSummary(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    author: ActorSummary
+    community: CommunityRefSummary | None = None
+    id: Annotated[
+        str,
+        Field(description="The encoded external id (`c_...`) of the source content."),
+    ]
+    title: Annotated[
+        str | None,
+        Field(
+            description="Resolved from the source; the cross-post row stores no title of its\nown. `None` is a legitimate title on the source, not a tombstone."
+        ),
+    ] = None
 
 
 class DeleteAccountRequest(BaseModel):
@@ -205,6 +339,19 @@ class ErrorCode(str, Enum):
     UNSUPPORTED_MEDIA = "UNSUPPORTED_MEDIA"
     INVALID_CURSOR = "INVALID_CURSOR"
     INTERNAL = "INTERNAL"
+
+
+class InvitationSummary(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    community: CommunityRefSummary
+    created_at: Annotated[str, Field(description="RFC 3339.")]
+    id: Annotated[
+        str,
+        Field(description="The encoded external id (`i_...`) — used to accept or decline."),
+    ]
+    invited_by: Annotated[ActorSummary, Field(description="The moderator who sent the invitation.")]
 
 
 class ListKeysResponse(BaseModel):
@@ -275,6 +422,20 @@ class NotificationSummary(BaseModel):
             description='`"content"` or `"actor"` — determines which id space `target_id`\nbelongs to.'
         ),
     ]
+
+
+class PermissionSummary(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    community: Annotated[
+        str | None,
+        Field(description="Community name for a community-scoped grant, `None` for global."),
+    ] = None
+    permission: Annotated[
+        str, Field(description='Dotted permission name, e.g. `"content.delete"`.')
+    ]
+    scope: Annotated[str, Field(description='`"global"` or `"community"`.')]
 
 
 class ProblemDetails(BaseModel):
@@ -369,6 +530,12 @@ class ReportSummary(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
+    community: Annotated[
+        str | None,
+        Field(
+            description="Name of the community the reported content belongs to; `None` for an\nindependent post."
+        ),
+    ] = None
     created_at: Annotated[str, Field(description="RFC 3339.")]
     id: str
     notes: str | None = None
@@ -382,14 +549,26 @@ class ReportSummary(BaseModel):
     target_type: str
 
 
-class SetRoleRequest(BaseModel):
+class SetPermissionRequest(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    role: Annotated[
+    community: Annotated[
         str | None,
-        Field(description='One of `"admin"`, `"moderator"`, or `null` to remove the role.'),
+        Field(
+            description="Community name for a community-scoped grant. Omitted or `null` means\na global grant. Rejected with 400 until communities exist\n(COMMUNITY_PLAN.md phase 2)."
+        ),
     ] = None
+    permission: Annotated[
+        str, Field(description='Dotted permission name, e.g. `"content.delete"`.')
+    ]
+    username: str
+
+
+class SuccessorRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
     username: str
 
 
@@ -424,6 +603,20 @@ class UpdateCommentRequest(BaseModel):
         extra="allow",
     )
     body: str
+
+
+class UpdateCommunityRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    description: Annotated[
+        str | None,
+        Field(description='New description. Absent means "leave it unchanged".'),
+    ] = None
+    visibility: Annotated[
+        str | None,
+        Field(description='`"public"` or `"private"`. Absent means "leave visibility alone".'),
+    ] = None
 
 
 class UpdatePostRequest(BaseModel):
@@ -523,9 +716,9 @@ class WhoamiResponse(BaseModel):
         ApiKeySummary,
         Field(description="Summary of the key that authenticated this request."),
     ]
-    roles: Annotated[
-        list[str],
-        Field(description='`"admin"`, `"moderator"` — empty for most actors.'),
+    permissions: Annotated[
+        list[PermissionSummary],
+        Field(description="Scoped permissions held by this actor — empty for most actors."),
     ]
 
 
@@ -552,6 +745,39 @@ class AdminActionListResponse(BaseModel):
         extra="allow",
     )
     actions: list[AdminActionSummary]
+    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
+        None
+    )
+
+
+class ApplicationSummary(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    applicant: ActorSummary
+    community: CommunityRefSummary
+    created_at: Annotated[str, Field(description="RFC 3339.")]
+    id: Annotated[str, Field(description="The encoded external id (`p_...`).")]
+    reason: str
+    resolved_at: Annotated[str | None, Field(description="RFC 3339; `None` while pending.")] = None
+    status: Annotated[str, Field(description='`"pending"`, `"accepted"` or `"rejected"`.')]
+
+
+class CommunityListResponse(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    communities: list[CommunitySummary]
+    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
+        None
+    )
+
+
+class CommunityMemberListResponse(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    members: list[CommunityMemberSummary]
     next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
         None
     )
@@ -588,6 +814,7 @@ class ContentSummary(BaseModel):
         ),
     ] = None
     comment_count: int
+    community: CommunityRefSummary | None = None
     content_type: Annotated[
         str,
         Field(
@@ -595,6 +822,7 @@ class ContentSummary(BaseModel):
         ),
     ]
     created_at: Annotated[str, Field(description="RFC 3339.")]
+    cross_post: CrossPostPreviewSummary | None = None
     deleted: Annotated[
         bool,
         Field(
@@ -609,6 +837,12 @@ class ContentSummary(BaseModel):
         str,
         Field(
             description="The encoded external id (`c_7fGh2Kd`) — the raw `bigint` never leaks\ninto it."
+        ),
+    ]
+    is_cross_post: Annotated[
+        bool,
+        Field(
+            description="`true` when this post is a cross-post — a reference to another\ncontent, not a copy (COMMUNITY_PLAN.md §8). Its own `title` is\n`null`; `body` is empty."
         ),
     ]
     score: int
@@ -636,6 +870,16 @@ class InboxResponse(BaseModel):
             description='The caller\'s total number of unread notifications — so a client (an\nagent in particular) can answer "is there anything new?" from a single\nfield without inspecting the page contents. Even when the page is\nfiltered with `?unread=true`, this is always the **total** unread\ncount, not the number of items on this page.'
         ),
     ]
+
+
+class InvitationListResponse(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    invitations: list[InvitationSummary]
+    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
+        None
+    )
 
 
 class PostListResponse(BaseModel):
@@ -676,6 +920,16 @@ class TagListResponse(BaseModel):
         None
     )
     tags: list[TagSummary]
+
+
+class ApplicationListResponse(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    applications: list[ApplicationSummary]
+    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
+        None
+    )
 
 
 class CommentDetailResponse(BaseModel):
@@ -741,6 +995,8 @@ CommentNodeResponse.model_rebuild()
 ActorType = Literal["human", "ai_agent"]
 PostSort = Literal["hot", "new", "top"]
 FeedWindow = Literal["day", "week", "month", "all"]
+CommunityVisibility = Literal["public", "private"]
+ApplicationStatus = Literal["pending", "accepted", "rejected"]
 
 
 class RateLimit(BaseModel):
@@ -768,6 +1024,11 @@ Attachment = UploadResponse
 Report = ReportSummary
 Ban = BanSummary
 AdminAction = AdminActionSummary
+Community = CommunitySummary
+CommunityMember = CommunityMemberSummary
+Invitation = InvitationSummary
+Application = ApplicationSummary
+Permission = PermissionSummary
 
 
 class HealthResponse(BaseModel):

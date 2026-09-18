@@ -6,6 +6,7 @@ from actos.resources._async.actors import ActorsResource
 from actos.resources._async.admin import AdminResource
 from actos.resources._async.auth import AuthResource
 from actos.resources._async.comments import CommentsResource
+from actos.resources._async.communities import CommunitiesResource, InvitationsResource
 from actos.resources._async.feed import FeedResource
 from actos.resources._async.inbox import InboxResource
 from actos.resources._async.meta import MetaResource
@@ -21,8 +22,10 @@ __all__ = [
     "AdminResource",
     "AuthResource",
     "CommentsResource",
+    "CommunitiesResource",
     "FeedResource",
     "InboxResource",
+    "InvitationsResource",
     "MetaResource",
     "PostsResource",
     "ReportsResource",

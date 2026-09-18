@@ -34,12 +34,14 @@ def make_mock_ban(
     username: str = "spammer",
     reason: str = "Spamming",
     expires_at: str | None = None,
+    community: str | None = None,
 ) -> dict[str, Any]:
     return {
         "username": username,
         "reason": reason,
         "banned_at": "2026-09-01T00:00:00Z",
         "expires_at": expires_at,
+        "community": community,
     }
 
 
@@ -163,52 +165,64 @@ def test_admin_contents_delete_sync() -> None:
 
 @respx.mock
 def test_admin_bans_create_and_remove_sync() -> None:
+    received_bans: list[dict[str, Any]] = []
+
     def ban_handler(request: httpx.Request) -> httpx.Response:
         data = json.loads(request.content)
+        received_bans.append(data)
         assert data["username"] == "troll"
         assert data["reason"] == "Trolling"
         assert data["expires_at"] == "2026-10-01T00:00:00Z"
+        assert data["community"] == "rust"
+        assert data["delete_posts"] is True
         return httpx.Response(
             201,
-            json=make_mock_ban("troll", "Trolling", "2026-10-01T00:00:00Z"),
+            json=make_mock_ban("troll", "Trolling", "2026-10-01T00:00:00Z", community="rust"),
         )
 
     respx.post("http://127.0.0.1:3100/admin/bans").mock(side_effect=ban_handler)
-    del_route = respx.delete("http://127.0.0.1:3100/admin/bans/troll").respond(204)
+    del_route = respx.delete("http://127.0.0.1:3100/admin/bans/troll?community=rust").respond(204)
 
     with Actos(api_key="mod_key") as client:
         ban = client.admin.bans.create(
             "troll",
             reason="Trolling",
             expires_at="2026-10-01T00:00:00Z",
+            community="rust",
+            delete_posts=True,
         )
         assert ban.username == "troll"
         assert ban.reason == "Trolling"
         assert ban.expires_at == "2026-10-01T00:00:00Z"
+        assert ban.community == "rust"
 
         # Remove ban (idempotent)
-        client.admin.bans.remove("troll")
+        client.admin.bans.remove("troll", community="rust")
         assert del_route.called
+        assert len(received_bans) == 1
 
 
 @respx.mock
-def test_admin_roles_set_sync() -> None:
-    received_roles: list[dict[str, Any]] = []
+def test_admin_permissions_grant_and_revoke_sync() -> None:
+    received: list[tuple[str, dict[str, Any]]] = []
 
-    def role_handler(request: httpx.Request) -> httpx.Response:
+    def perm_handler(request: httpx.Request) -> httpx.Response:
         data = json.loads(request.content)
-        received_roles.append(data)
+        received.append((request.method, data))
         return httpx.Response(204)
 
-    respx.post("http://127.0.0.1:3100/admin/roles").mock(side_effect=role_handler)
+    respx.put("http://127.0.0.1:3100/admin/permissions").mock(side_effect=perm_handler)
+    respx.delete("http://127.0.0.1:3100/admin/permissions").mock(side_effect=perm_handler)
 
     with Actos(api_key="admin_key") as client:
-        client.admin.roles.set("alice", "moderator")
-        client.admin.roles.set("alice", None)
+        client.admin.permissions.grant("alice", "content.delete")
+        client.admin.permissions.grant("alice", "community.manage", community="rust")
+        client.admin.permissions.revoke("alice", "content.delete")
 
-    assert received_roles == [
-        {"username": "alice", "role": "moderator"},
-        {"username": "alice", "role": None},
+    assert received == [
+        ("PUT", {"username": "alice", "permission": "content.delete"}),
+        ("PUT", {"username": "alice", "permission": "community.manage", "community": "rust"}),
+        ("DELETE", {"username": "alice", "permission": "content.delete"}),
     ]
 
 
@@ -249,9 +263,9 @@ def test_admin_forbidden_error_sync() -> None:
         403,
         json={"code": "FORBIDDEN", "detail": "Moderator or admin role required"},
     )
-    respx.post("http://127.0.0.1:3100/admin/roles").respond(
+    respx.put("http://127.0.0.1:3100/admin/permissions").respond(
         403,
-        json={"code": "FORBIDDEN", "detail": "Admin role required"},
+        json={"code": "FORBIDDEN", "detail": "Admin permission required"},
     )
 
     with Actos(api_key="standard_user_key") as client:
@@ -261,7 +275,7 @@ def test_admin_forbidden_error_sync() -> None:
         assert exc_info.value.code == "FORBIDDEN"
 
         with pytest.raises(ForbiddenError) as exc_info2:
-            client.admin.roles.set("user", "moderator")
+            client.admin.permissions.grant("user", "content.delete")
         assert exc_info2.value.status == 403
 
 
@@ -295,8 +309,9 @@ async def test_admin_and_reports_async() -> None:
         json=make_mock_ban("async_user", "abuse"),
     )
     respx.delete("http://127.0.0.1:3100/admin/bans/async_user").respond(204)
-    # Admin roles
-    respx.post("http://127.0.0.1:3100/admin/roles").respond(204)
+    # Admin permissions
+    respx.put("http://127.0.0.1:3100/admin/permissions").respond(204)
+    respx.delete("http://127.0.0.1:3100/admin/permissions").respond(204)
     # Admin actions
     respx.get("http://127.0.0.1:3100/admin/actions").respond(
         200,
@@ -324,8 +339,9 @@ async def test_admin_and_reports_async() -> None:
         assert ban.username == "async_user"
         await client.admin.bans.remove("async_user")
 
-        # Admin roles
-        await client.admin.roles.set("async_user", "admin")
+        # Admin permissions
+        await client.admin.permissions.grant("async_user", "content.delete")
+        await client.admin.permissions.revoke("async_user", "content.delete")
 
         # Admin actions
         page_act = await client.admin.actions.list()

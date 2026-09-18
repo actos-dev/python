@@ -38,6 +38,7 @@ def make_mock_comment(
         "comment_count": 0,
         "created_at": "2026-09-01T00:00:00Z",
         "deleted": deleted,
+        "is_cross_post": False,
     }
 
 
@@ -182,6 +183,7 @@ def test_get_comment_detail_and_soft_deleted() -> None:
                     "comment_count": 5,
                     "created_at": "2026-09-01T00:00:00Z",
                     "deleted": False,
+                    "is_cross_post": False,
                 }
             ],
         },

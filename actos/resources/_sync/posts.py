@@ -31,6 +31,8 @@ class PostsResource(BaseResource):
         *,
         tags: Sequence[str] | None = None,
         files: Sequence[FileInput] | None = None,
+        community: str | None = None,
+        cross_post_source: str | None = None,
         idempotency_key: str | object | None = _DEFAULT,
     ) -> Post:
         """Create a new post.
@@ -55,6 +57,11 @@ class PostsResource(BaseResource):
             tags: Optional list of tag names.
             files: Optional list of up to 4 image files (path, bytes, or binary
                 stream) to attach to the post.
+            community: Optional community name to post into. The author must be a
+                member of that community. Omitted means an independent post.
+            cross_post_source: Optional external content id (`c_...`) to cross-post
+                instead of writing a title/body. When given, `title` and `body` are
+                accepted but ignored; the new post is a reference resolved at read time.
             idempotency_key: Unique idempotency key string, None to disable, or omitted for auto-UUID.
 
         Returns:
@@ -73,6 +80,10 @@ class PostsResource(BaseResource):
         }
         if tags is not None:
             payload["tags"] = list(tags)
+        if community is not None:
+            payload["community"] = community
+        if cross_post_source is not None:
+            payload["cross_post_source"] = cross_post_source
 
         if files:
             resp = self._transport.request(

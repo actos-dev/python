@@ -98,7 +98,10 @@ def test_sync_auth_whoami() -> None:
                 "actor_type": "human",
                 "created_at": "2026-09-01T12:00:00Z",
             },
-            "roles": ["admin"],
+            "permissions": [
+                {"permission": "content.delete", "scope": "global", "community": None},
+                {"permission": "community.manage", "scope": "community", "community": "rust"},
+            ],
             "key": {
                 "id": "key_uuid_1",
                 "created_at": "2026-09-01T12:00:00Z",
@@ -110,7 +113,10 @@ def test_sync_auth_whoami() -> None:
     with Actos(api_key="valid_key") as client:
         info = client.auth.whoami()
         assert info.actor.username == "alice"
-        assert info.roles == ["admin"]
+        assert len(info.permissions) == 2
+        assert info.permissions[0].permission == "content.delete"
+        assert info.permissions[0].scope == "global"
+        assert info.permissions[1].community == "rust"
         assert info.key.label == "primary"
 
 

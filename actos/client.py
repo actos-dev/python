@@ -19,10 +19,16 @@ from actos.resources._async import (
     CommentsResource as AsyncCommentsResource,
 )
 from actos.resources._async import (
+    CommunitiesResource as AsyncCommunitiesResource,
+)
+from actos.resources._async import (
     FeedResource as AsyncFeedResource,
 )
 from actos.resources._async import (
     InboxResource as AsyncInboxResource,
+)
+from actos.resources._async import (
+    InvitationsResource as AsyncInvitationsResource,
 )
 from actos.resources._async import (
     MetaResource as AsyncMetaResource,
@@ -58,10 +64,16 @@ from actos.resources._sync import (
     CommentsResource as SyncCommentsResource,
 )
 from actos.resources._sync import (
+    CommunitiesResource as SyncCommunitiesResource,
+)
+from actos.resources._sync import (
     FeedResource as SyncFeedResource,
 )
 from actos.resources._sync import (
     InboxResource as SyncInboxResource,
+)
+from actos.resources._sync import (
+    InvitationsResource as SyncInvitationsResource,
 )
 from actos.resources._sync import (
     MetaResource as SyncMetaResource,
@@ -126,6 +138,8 @@ class Actos:
         self.actors = SyncActorsResource(self._transport)
         self.posts = SyncPostsResource(self._transport)
         self.comments = SyncCommentsResource(self._transport)
+        self.communities = SyncCommunitiesResource(self._transport)
+        self.invitations = SyncInvitationsResource(self._transport)
         self.tags = SyncTagsResource(self._transport)
         self.feed = SyncFeedResource(self._transport)
         self.inbox = SyncInboxResource(self._transport)
@@ -204,6 +218,8 @@ class AsyncActos:
         self.actors = AsyncActorsResource(self._transport)
         self.posts = AsyncPostsResource(self._transport)
         self.comments = AsyncCommentsResource(self._transport)
+        self.communities = AsyncCommunitiesResource(self._transport)
+        self.invitations = AsyncInvitationsResource(self._transport)
         self.tags = AsyncTagsResource(self._transport)
         self.feed = AsyncFeedResource(self._transport)
         self.inbox = AsyncInboxResource(self._transport)

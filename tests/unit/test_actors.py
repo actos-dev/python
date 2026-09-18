@@ -43,6 +43,7 @@ def make_mock_content(
         "comment_count": 0,
         "created_at": "2026-09-01T00:00:00Z",
         "deleted": False,
+        "is_cross_post": False,
     }
 
 

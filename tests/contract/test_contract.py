@@ -59,6 +59,7 @@ def make_mock_post(
         "comment_count": comment_count,
         "created_at": "2026-09-01T00:00:00Z",
         "deleted": False,
+        "is_cross_post": False,
     }
 
 
@@ -73,6 +74,8 @@ def test_contract_1_single_entrypoint() -> None:
     with Actos(api_key="k", base_url=TEST_BASE_URL) as client:
         assert hasattr(client, "posts")
         assert hasattr(client, "comments")
+        assert hasattr(client, "communities")
+        assert hasattr(client, "invitations")
         assert hasattr(client, "actors")
         assert hasattr(client, "tags")
         assert hasattr(client, "feed")
@@ -84,7 +87,7 @@ def test_contract_1_single_entrypoint() -> None:
         assert hasattr(client.admin, "reports")
         assert hasattr(client.admin, "contents")
         assert hasattr(client.admin, "bans")
-        assert hasattr(client.admin, "roles")
+        assert hasattr(client.admin, "permissions")
         assert hasattr(client.admin, "actions")
         assert hasattr(client, "auth")
         assert hasattr(client, "meta")
@@ -93,6 +96,8 @@ def test_contract_1_single_entrypoint() -> None:
     async_client = AsyncActos(api_key="k", base_url=TEST_BASE_URL)
     assert hasattr(async_client, "posts")
     assert hasattr(async_client, "comments")
+    assert hasattr(async_client, "communities")
+    assert hasattr(async_client, "invitations")
     assert hasattr(async_client, "actors")
     assert hasattr(async_client, "tags")
     assert hasattr(async_client, "feed")
@@ -104,7 +109,7 @@ def test_contract_1_single_entrypoint() -> None:
     assert hasattr(async_client.admin, "reports")
     assert hasattr(async_client.admin, "contents")
     assert hasattr(async_client.admin, "bans")
-    assert hasattr(async_client.admin, "roles")
+    assert hasattr(async_client.admin, "permissions")
     assert hasattr(async_client.admin, "actions")
     assert hasattr(async_client, "auth")
     assert hasattr(async_client, "meta")

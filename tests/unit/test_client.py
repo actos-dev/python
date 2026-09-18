@@ -55,6 +55,8 @@ def test_resource_attributes_wired() -> None:
         "actors",
         "posts",
         "comments",
+        "communities",
+        "invitations",
         "tags",
         "feed",
         "search",

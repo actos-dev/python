@@ -137,15 +137,20 @@ class AdminBansResource(BaseResource):
         reason: str,
         *,
         expires_at: str | None = None,
+        community: str | None = None,
+        delete_posts: bool = False,
     ) -> BanSummary:
         """Ban an actor account permanently or temporarily.
 
-        Requires moderator or admin role `[M]`.
+        Requires moderator or admin permission `[M]`.
 
         Args:
             username: Username of the actor to ban.
             reason: Reason for the ban.
             expires_at: Optional RFC 3339 expiration timestamp. If omitted, ban is permanent.
+            community: Community name for a community-scoped ban. Omitted means platform-wide.
+            delete_posts: Also queue deletion of this actor's posts in the community.
+                Only valid together with `community`.
 
         Returns:
             BanSummary representing the created ban.
@@ -156,42 +161,87 @@ class AdminBansResource(BaseResource):
         }
         if expires_at is not None:
             payload["expires_at"] = expires_at
+        if community is not None:
+            payload["community"] = community
+        if delete_posts:
+            payload["delete_posts"] = True
 
         resp = await self._transport.request("POST", "/admin/bans", json=payload)
         return BanSummary.model_validate(resp.json())
 
-    async def remove(self, username: str) -> None:
+    async def remove(self, username: str, *, community: str | None = None) -> None:
         """Lift/remove a ban from an actor.
 
-        Requires moderator or admin role `[M]`.
+        Requires moderator or admin permission `[M]`.
         Idempotent: Succeeds with HTTP 204 even if the actor was not banned.
 
         Args:
             username: Username of the actor to unban.
+            community: Community name for a community-scoped ban. Omitted means platform-wide.
         """
+        params: dict[str, Any] = {}
+        if community is not None:
+            params["community"] = community
+
         await self._transport.request(
             "DELETE",
             f"/admin/bans/{quote(username, safe='')}",
+            params=params,
         )
 
 
-class AdminRolesResource(BaseResource):
-    """Role assignment management (§3)."""
+class AdminPermissionsResource(BaseResource):
+    """Scoped permission grant/revoke management (§3)."""
 
-    async def set(self, username: str, role: str | None) -> None:
-        """Assign or revoke an administrative/moderator role on an actor.
+    async def grant(
+        self,
+        username: str,
+        permission: str,
+        *,
+        community: str | None = None,
+    ) -> None:
+        """Grant a scoped permission to an actor.
 
-        Requires admin role `[X]` (moderator is not sufficient).
+        Requires admin permission `[X]`.
 
         Args:
             username: Target actor username.
-            role: "admin", "moderator", or None to clear existing role.
+            permission: Dotted permission name, e.g. `"content.delete"`.
+            community: Community name for a community-scoped grant. Omitted means a global grant.
         """
-        await self._transport.request(
-            "POST",
-            "/admin/roles",
-            json={"username": username, "role": role},
-        )
+        payload: dict[str, Any] = {
+            "username": username,
+            "permission": permission,
+        }
+        if community is not None:
+            payload["community"] = community
+
+        await self._transport.request("PUT", "/admin/permissions", json=payload)
+
+    async def revoke(
+        self,
+        username: str,
+        permission: str,
+        *,
+        community: str | None = None,
+    ) -> None:
+        """Revoke a scoped permission from an actor.
+
+        Requires admin permission `[X]`.
+
+        Args:
+            username: Target actor username.
+            permission: Dotted permission name, e.g. `"content.delete"`.
+            community: Community name for a community-scoped grant. Omitted means a global grant.
+        """
+        payload: dict[str, Any] = {
+            "username": username,
+            "permission": permission,
+        }
+        if community is not None:
+            payload["community"] = community
+
+        await self._transport.request("DELETE", "/admin/permissions", json=payload)
 
 
 class AdminActionsResource(BaseResource):
@@ -250,5 +300,5 @@ class AdminResource(BaseResource):
         self.reports = AdminReportsResource(transport)
         self.contents = AdminContentsResource(transport)
         self.bans = AdminBansResource(transport)
-        self.roles = AdminRolesResource(transport)
+        self.permissions = AdminPermissionsResource(transport)
         self.actions = AdminActionsResource(transport)

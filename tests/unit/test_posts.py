@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import json
 import re
 import uuid
 from typing import Any
@@ -49,6 +50,7 @@ def make_mock_post(
         "comment_count": 0,
         "created_at": "2026-09-01T00:00:00Z",
         "deleted": False,
+        "is_cross_post": False,
         "attachments": attachments,
     }
 
@@ -191,6 +193,44 @@ async def test_async_create_post_no_retry_without_idempotency_key() -> None:
         with pytest.raises(InternalServerError):
             await client.posts.create(title="Title", body="Body", idempotency_key=None)
         assert no_retry_route.call_count == 1
+
+
+@respx.mock
+def test_create_post_into_community_and_cross_post_sync() -> None:
+    captured: dict[str, Any] = {}
+
+    def post_handler(request: httpx.Request) -> httpx.Response:
+        captured.update(json.loads(request.content))
+        payload = make_mock_post(id_="c_xpost")
+        payload["title"] = None
+        payload["body"] = ""
+        payload["is_cross_post"] = True
+        payload["community"] = {"id": "m_rust", "name": "rust"}
+        payload["cross_post"] = {
+            "id": "c_source123",
+            "title": "Original",
+            "author": make_mock_post()["author"],
+            "community": None,
+        }
+        return httpx.Response(201, json=payload)
+
+    respx.post("http://127.0.0.1:3100/posts").mock(side_effect=post_handler)
+
+    with Actos(api_key="key123") as client:
+        post = client.posts.create(
+            title="ignored",
+            body="ignored",
+            community="rust",
+            cross_post_source="c_source123",
+        )
+        assert post.is_cross_post is True
+        assert post.community is not None
+        assert post.community.name == "rust"
+        assert post.cross_post is not None
+        assert post.cross_post.id == "c_source123"
+
+    assert captured["community"] == "rust"
+    assert captured["cross_post_source"] == "c_source123"
 
 
 @respx.mock

@@ -11,10 +11,18 @@ from actos.types import (
     ActorProfile,
     ActorSummary,
     ActorType,
+    Application,
+    ApplicationStatus,
     CommentSummary,
+    Community,
+    CommunityMember,
+    CommunitySummary,
+    CommunityVisibility,
     ContentSummary,
     ErrorCode,
     FeedWindow,
+    Invitation,
+    Permission,
     Post,
     PostSort,
     RateLimit,
@@ -79,6 +87,7 @@ def test_post_instantiation_and_extra_fields() -> None:
         "comment_count": 3,
         "created_at": "2026-09-01T12:00:00Z",
         "deleted": False,
+        "is_cross_post": False,
         # Forward compatibility: extra field
         "server_rendered_preview": "<p>Hello world</p>",
     }
@@ -122,6 +131,10 @@ def test_literals_and_enums() -> None:
     assert set(get_args(PostSort)) == {"hot", "new", "top"}
     assert set(get_args(FeedWindow)) == {"day", "week", "month", "all"}
 
+    # Community literals
+    assert set(get_args(CommunityVisibility)) == {"public", "private"}
+    assert set(get_args(ApplicationStatus)) == {"pending", "accepted", "rejected"}
+
     # ActorType reduced to human/ai_agent (system_bot and organization removed)
     assert set(get_args(ActorType)) == {"human", "ai_agent"}
 
@@ -159,6 +172,44 @@ def test_regenerated_18a_fields() -> None:
     assert "id" in NotificationSummary.model_fields
     assert "kind" in NotificationSummary.model_fields
     assert "read_at" in NotificationSummary.model_fields
+
+
+def test_community_03_fields() -> None:
+    """Verify backend 0.3.0 community/permission fields landed on regenerated types."""
+    from actos.types import (
+        BanSummary,
+        CreateBanRequest,
+        CreatePostRequest,
+        ReportSummary,
+        WhoamiResponse,
+    )
+
+    # Permissions replaced roles on whoami.
+    assert "permissions" in WhoamiResponse.model_fields
+    assert "roles" not in WhoamiResponse.model_fields
+    assert "community" in Permission.model_fields
+    assert "scope" in Permission.model_fields
+
+    # Posts can target a community or cross-post a source.
+    assert "community" in CreatePostRequest.model_fields
+    assert "cross_post_source" in CreatePostRequest.model_fields
+
+    # Content carries its community and cross-post reference.
+    assert "community" in ContentSummary.model_fields
+    assert "is_cross_post" in ContentSummary.model_fields
+    assert "cross_post" in ContentSummary.model_fields
+
+    # Ban and report records gained a community scope.
+    assert "community" in CreateBanRequest.model_fields
+    assert "delete_posts" in CreateBanRequest.model_fields
+    assert "community" in BanSummary.model_fields
+    assert "community" in ReportSummary.model_fields
+
+    # Convenience aliases for the new entities.
+    assert Community is CommunitySummary
+    assert CommunityMember is not None
+    assert Invitation is not None
+    assert Application is not None
 
 
 def test_generate_types_check_cli() -> None:

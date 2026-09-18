@@ -52,6 +52,8 @@ CONVENIENCE_SNIPPET: Final[str] = """\
 ActorType = Literal["human", "ai_agent"]
 PostSort = Literal["hot", "new", "top"]
 FeedWindow = Literal["day", "week", "month", "all"]
+CommunityVisibility = Literal["public", "private"]
+ApplicationStatus = Literal["pending", "accepted", "rejected"]
 
 
 class RateLimit(BaseModel):
@@ -79,6 +81,11 @@ Attachment = UploadResponse
 Report = ReportSummary
 Ban = BanSummary
 AdminAction = AdminActionSummary
+Community = CommunitySummary
+CommunityMember = CommunityMemberSummary
+Invitation = InvitationSummary
+Application = ApplicationSummary
+Permission = PermissionSummary
 
 
 class HealthResponse(BaseModel):

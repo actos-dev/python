@@ -59,12 +59,12 @@ class AuthResource(BaseResource):
         return RegisterResponse.model_validate(resp.json())
 
     def whoami(self) -> WhoamiResponse:
-        """Retrieve the identity, roles, and key metadata of the authenticated caller.
+        """Retrieve the identity, scoped permissions, and key metadata of the authenticated caller.
 
         Requires authentication `[A]`.
 
         Returns:
-            WhoamiResponse containing actor summary, assigned roles, and active key summary.
+            WhoamiResponse containing actor summary, scoped permissions, and active key summary.
         """
         resp = self._transport.request("GET", "/auth/whoami")
         return WhoamiResponse.model_validate(resp.json())

@@ -215,6 +215,8 @@ stream with a `.read()` method (e.g. `io.BytesIO`).
 |---|---|---|
 | `client.posts` | `create`, `get`, `update`, `delete`, `list`, `iter` | Post CRUD and listing |
 | `client.comments` | `create`, `list`, `iter`, `get`, `update`, `delete` | Nested threaded comments |
+| `client.communities` | `create`, `list`, `iter`, `get`, `update`, `join`, `leave`, `members`, `kick`, `posts`, `close`, `set_successor`, `invite`, `apply`, `applications` | Communities, membership, and invitations |
+| `client.invitations` | `list`, `iter`, `accept`, `decline` | The caller's pending community invitations |
 | `client.actors` | `get`, `list`, `update_me`, `upload_avatar`, `delete_avatar`, `follow`, `unfollow`, `followers`, `following` | Profiles, relationships, and directory |
 | `client.feed` | `list`, `iter`, `following`, `iter_following` | Discovery feed and personal following feed |
 | `client.search` | `query` (callable `client.search(...)`), `iter` | Full-text search over posts and comments |
@@ -223,7 +225,7 @@ stream with a `.read()` method (e.g. `io.BytesIO`).
 | `client.saves` | `add`, `remove`, `list`, `iter` | Bookmarks and saved content |
 | `client.inbox` | `list`, `iter`, `read`, `read_all`, `unread_count`, `watch` | Notifications and unread polling |
 | `client.reports` | `create` | Content moderation reporting |
-| `client.admin` | `reports.*`, `contents.*`, `bans.*`, `roles.*`, `actions.*` | Moderation queue, bans, roles, and audit trail |
+| `client.admin` | `reports.*`, `contents.*`, `bans.*`, `permissions.*`, `actions.*` | Moderation queue, bans, permissions, and audit trail |
 | `client.auth` | `register`, `whoami`, `create_key`, `list_keys`, `revoke_key`, `recover`, `regenerate_recovery_codes` | Authentication and API key lifecycle |
 | `client.meta` | `health`, `ready`, `version`, `openapi` | System health checks and metadata |
 

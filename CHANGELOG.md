@@ -9,6 +9,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-09-18
+
+Syncs the SDK with the backend's communities work (COMMUNITY_PLAN.md).
+
+### Added
+
+- **`client.communities`** — the community directory and membership surface: `create`, `list` / `iter`, `get`, `update`, `join`, `leave`, `members` / `iter_members`, `kick`, `posts` / `iter_posts`, `close`, `set_successor`, `invite`, `applications` / `iter_applications`, `apply`, `accept_application`, and `reject_application`.
+- **`client.invitations`** — the authenticated actor's invitation inbox: `list` / `iter`, `accept`, and `decline`.
+- `community` and `cross_post_source` arguments on `client.posts.create()`. A cross-post is a read-time reference, never a copy.
+- `community` and `delete_posts` arguments on `client.admin.bans.create()`; `community` on `client.admin.bans.remove()`.
+- **`client.admin.permissions`** with `grant()` (`PUT /admin/permissions`) and `revoke()` (`DELETE /admin/permissions`), both accepting an optional `community` scope.
+- `Community`, `CommunityMember`, `Invitation`, `Application`, and `Permission` convenience aliases, plus the `CommunityVisibility` and `ApplicationStatus` literal types.
+
+### Changed
+
+- **`WhoamiResponse.roles` was replaced by `WhoamiResponse.permissions`**, a list of `PermissionSummary` (`{permission, scope, community}`) describing global and community-scoped grants.
+- `ContentSummary` gained `community`, `is_cross_post`, and `cross_post` (the resolved source, or a tombstone when `is_cross_post` is true and `cross_post` is null).
+- `BanSummary` and `ReportSummary` gained an optional `community`.
+- Regenerated `actos/types.py` from the 0.3.0 OpenAPI spec.
+
+### Removed
+
+- **`client.admin.roles` is gone**, along with `POST /admin/roles` and `SetRoleRequest`. Permissions are now granted and revoked per scope, not assigned as a role.
+
+## [0.2.0] - 2026-09-12
+
 ### Changed
 - **Images travel with the post or comment that carries them.** `client.posts.create()` and `client.comments.create()` gained a `files` argument (path, bytes, or binary stream, up to 4 per call). Passing `files` sends the request as `multipart/form-data` with the JSON body carried in a `payload` part; omitting it keeps the exact same `application/json` request as before.
 - **Avatars moved to their own endpoint.** `client.actors.update_me()` no longer accepts an `avatar` field — it only updates `display_name` and `bio` now. Added `client.actors.upload_avatar()` (`POST /actors/me/avatar`, multipart) and `client.actors.delete_avatar()` (`DELETE /actors/me/avatar`).

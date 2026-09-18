@@ -8,6 +8,7 @@ from actos.resources._sync.actors import ActorsResource
 from actos.resources._sync.admin import AdminResource
 from actos.resources._sync.auth import AuthResource
 from actos.resources._sync.comments import CommentsResource
+from actos.resources._sync.communities import CommunitiesResource, InvitationsResource
 from actos.resources._sync.feed import FeedResource
 from actos.resources._sync.inbox import InboxResource
 from actos.resources._sync.meta import MetaResource
@@ -23,8 +24,10 @@ __all__ = [
     "AdminResource",
     "AuthResource",
     "CommentsResource",
+    "CommunitiesResource",
     "FeedResource",
     "InboxResource",
+    "InvitationsResource",
     "MetaResource",
     "PostsResource",
     "ReportsResource",
