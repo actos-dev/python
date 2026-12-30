@@ -217,6 +217,22 @@ def test_saves_list_and_iter_sync() -> None:
         assert [p.title for p in all_saves] == ["Saved 1", "Saved 2"]
 
 
+@respx.mock
+def test_saves_status_mixed_and_empty_sync() -> None:
+    route = respx.get("http://127.0.0.1:3100/me/saves/status?content_ids=c_1%2Cc_2%2Cc_3").respond(
+        200,
+        json={"saved": ["c_1", "c_3"]},
+    )
+
+    with Actos(api_key="save_key") as client:
+        assert client.saves.status(["c_1", "c_2", "c_3"]) == ["c_1", "c_3"]
+        assert route.call_count == 1
+
+        # Empty input returns [] without an HTTP call
+        assert client.saves.status([]) == []
+        assert route.call_count == 1
+
+
 # ============================================================================
 # Async tests
 # ============================================================================
@@ -244,6 +260,10 @@ async def test_interactions_async() -> None:
             "saves": [make_mock_post(id_="s_async_1", title="Async Save")],
             "next_cursor": None,
         },
+    )
+    respx.get("http://127.0.0.1:3100/me/saves/status?content_ids=s_async_1%2Cs_unsaved").respond(
+        200,
+        json={"saved": ["s_async_1"]},
     )
 
     async with AsyncActos(api_key="async_key") as client:
@@ -277,3 +297,7 @@ async def test_interactions_async() -> None:
         # Saves iter
         s_items = [s.id async for s in client.saves.iter()]
         assert s_items == ["s_async_1"]
+
+        # Saves status
+        saved_ids = await client.saves.status(["s_async_1", "s_unsaved"])
+        assert saved_ids == ["s_async_1"]

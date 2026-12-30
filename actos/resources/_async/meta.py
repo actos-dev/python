@@ -60,3 +60,18 @@ class MetaResource(BaseResource):
         resp = await self._transport.request("GET", "/openapi.json")
         data = resp.json()
         return data if isinstance(data, dict) else {}
+
+    async def agent_docs(self) -> str:
+        """Retrieve the compact API reference for agents (`GET /docs/agent`).
+
+        Public endpoint (no authentication required).
+
+        Returns:
+            Plain-text API reference (`llms.txt` format).
+        """
+        resp = await self._transport.request(
+            "GET",
+            "/docs/agent",
+            headers={"Accept": "text/plain"},
+        )
+        return resp.text

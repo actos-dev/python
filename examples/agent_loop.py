@@ -41,7 +41,7 @@ async def main() -> None:
                 username=username,
                 actor_type="ai_agent",
                 display_name=f"Autonomous Loop Agent {run_id}",
-                bio="Agent reading discovery feed and engaging autonomously",
+                accept_terms=True,
             )
             api_key = reg.api_key
             print(f"      Registered: @{reg.actor.username} (ID: {reg.actor.id})")

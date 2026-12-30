@@ -5,15 +5,21 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
+from actos._files import normalize_file
 from actos._pagination import AsyncPaginator, Page
+from actos._sentinel import UNSET, UnsetSentinel
 from actos.resources._async.base import BaseResource
 from actos.types import (
     ApplicationListResponse,
     ApplicationStatus,
     ApplicationSummary,
+    CommunityBannerResponse,
+    CommunityDetail,
+    CommunityIconResponse,
     CommunityListResponse,
     CommunityMemberListResponse,
     CommunityMemberSummary,
+    CommunityRule,
     CommunitySummary,
     CommunityVisibility,
     InvitationListResponse,
@@ -25,6 +31,8 @@ from actos.types import (
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+
+    from actos._files import FileInput
 
 
 class CommunitiesResource(BaseResource):
@@ -101,18 +109,22 @@ class CommunitiesResource(BaseResource):
         """
         return AsyncPaginator(lambda cursor: self.list(cursor=cursor, limit=limit))
 
-    async def get(self, name: str) -> CommunitySummary:
+    async def get(self, name: str) -> CommunityDetail:
         """Retrieve a single community by name.
 
         A private community the caller may not see inside returns a cover:
-        the same name and description, but `is_member = false` and both
-        counts zero.
+        the same name and description, but `is_member = false`, both counts
+        zero, null image URLs, empty rules, and null `online_count`.
+
+        `icon_url` and `banner_url` may be relative to the API origin. Images
+        for private communities require the API key, so a plain `<img>` or an
+        unauthenticated download will not work for them.
 
         Args:
             name: Name of the community.
 
         Returns:
-            CommunitySummary object.
+            CommunityDetail object (subclass of CommunitySummary with `online_count`).
 
         Raises:
             NotFoundError: If the community does not exist (HTTP 404).
@@ -121,7 +133,7 @@ class CommunitiesResource(BaseResource):
             "GET",
             f"/communities/{quote(name, safe='')}",
         )
-        return CommunitySummary.model_validate(resp.json())
+        return CommunityDetail.model_validate(resp.json())
 
     async def update(
         self,
@@ -129,8 +141,9 @@ class CommunitiesResource(BaseResource):
         *,
         description: str | None = None,
         visibility: CommunityVisibility | str | None = None,
+        rules: Sequence[CommunityRule | dict[str, Any]] | UnsetSentinel = UNSET,
     ) -> CommunitySummary:
-        """Update a community's description and/or visibility.
+        """Update a community's description, visibility, and/or rules.
 
         Requires owner or moderator permission.
 
@@ -138,10 +151,17 @@ class CommunitiesResource(BaseResource):
         visibility move is one-way: a public community may become private,
         never the reverse.
 
+        `rules` distinguishes omitted from empty:
+          - leave `rules` at `UNSET` to keep the current rules,
+          - pass `rules=[]` to clear all rules,
+          - pass a sequence of `CommunityRule` or dicts to replace the full list
+            in display order.
+
         Args:
             name: Name of the community.
             description: New markdown description; omitted means unchanged.
             visibility: "public" or "private"; omitted means unchanged.
+            rules: Ordered replacement rules, `[]` to clear, or `UNSET` to keep.
 
         Returns:
             Updated CommunitySummary object.
@@ -151,6 +171,11 @@ class CommunitiesResource(BaseResource):
             payload["description"] = description
         if visibility is not None:
             payload["visibility"] = str(visibility)
+        if not isinstance(rules, UnsetSentinel) and rules is not None:
+            payload["rules"] = [
+                item.model_dump() if isinstance(item, CommunityRule) else dict(item)
+                for item in rules
+            ]
 
         resp = await self._transport.request(
             "PATCH",
@@ -158,6 +183,92 @@ class CommunitiesResource(BaseResource):
             json=payload,
         )
         return CommunitySummary.model_validate(resp.json())
+
+    async def upload_icon(
+        self,
+        name: str,
+        file: FileInput,
+        *,
+        filename: str | None = None,
+        content_type: str | None = None,
+    ) -> CommunityIconResponse:
+        """Upload or replace a community's icon image.
+
+        Requires owner or moderator permission. Sent as `multipart/form-data`
+        with a single `file` field. The returned `icon_url` may be relative to
+        the API origin; images of private communities require the API key.
+
+        Args:
+            name: Name of the community.
+            file: File path, bytes, or binary stream containing the new icon.
+            filename: Optional filename override.
+            content_type: Optional MIME content type override.
+
+        Returns:
+            CommunityIconResponse containing the new `icon_url`.
+        """
+        resp = await self._transport.request(
+            "POST",
+            f"/communities/{quote(name, safe='')}/icon",
+            files={"file": normalize_file(file, filename=filename, content_type=content_type)},
+        )
+        return CommunityIconResponse.model_validate(resp.json())
+
+    async def delete_icon(self, name: str) -> None:
+        """Remove a community's icon image.
+
+        Requires owner or moderator permission. Idempotent (returns 204).
+
+        Args:
+            name: Name of the community.
+        """
+        await self._transport.request(
+            "DELETE",
+            f"/communities/{quote(name, safe='')}/icon",
+        )
+
+    async def upload_banner(
+        self,
+        name: str,
+        file: FileInput,
+        *,
+        filename: str | None = None,
+        content_type: str | None = None,
+    ) -> CommunityBannerResponse:
+        """Upload or replace a community's banner image.
+
+        Requires owner or moderator permission. Sent as `multipart/form-data`
+        with a single `file` field. The returned `banner_url` may be relative to
+        the API origin; images of private communities require the API key.
+
+        Args:
+            name: Name of the community.
+            file: File path, bytes, or binary stream containing the new banner.
+            filename: Optional filename override.
+            content_type: Optional MIME content type override.
+
+        Returns:
+            CommunityBannerResponse containing the new `banner_url`.
+        """
+        resp = await self._transport.request(
+            "POST",
+            f"/communities/{quote(name, safe='')}/banner",
+            files={"file": normalize_file(file, filename=filename, content_type=content_type)},
+        )
+        return CommunityBannerResponse.model_validate(resp.json())
+
+    async def delete_banner(self, name: str) -> None:
+        """Remove a community's banner image.
+
+        Requires owner or moderator permission. Idempotent (returns 204).
+
+        Args:
+            name: Name of the community.
+        """
+        await self._transport.request(
+            "DELETE",
+            f"/communities/{quote(name, safe='')}/banner",
+        )
 
     async def join(self, name: str) -> None:
         """Join a public community.

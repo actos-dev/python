@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from actos import errors, types
 from actos._pagination import Page
+from actos._sentinel import UNSET, UnsetSentinel
 from actos.client import Actos, AsyncActos
 from actos.errors import (
     ActosAPIError,
@@ -21,11 +22,11 @@ from actos.errors import (
     InvalidKeyError,
     NotFoundError,
     RateLimitError,
+    TermsAcceptanceRequiredError,
     UnsupportedMediaError,
     ValidationError,
     create_api_error,
 )
-from actos.resources._async.actors import UNSET, UnsetSentinel
 from actos.resources._async.inbox import InboxPage
 from actos.types import (
     Actor,
@@ -39,17 +40,29 @@ from actos.types import (
     CommentNode,
     CommentSummary,
     Community,
+    CommunityBannerResponse,
+    CommunityDetail,
+    CommunityIconResponse,
     CommunityMember,
+    CommunityRule,
+    ConsentSummary,
     ErrorCode,
     FeedWindow,
     HealthResponse,
     Invitation,
+    LegalDocumentResponse,
+    LegalDocumentSlug,
+    LegalIndexResponse,
+    LegalLang,
+    LegalProblemLinks,
     MetaVersionResponse,
     Permission,
     Post,
     PostSort,
     RateLimit,
     Report,
+    ReportViewsRequest,
+    SaveStatusResponse,
     Tag,
 )
 
@@ -77,8 +90,13 @@ __all__ = [
     "CommentNode",
     "CommentSummary",
     "Community",
+    "CommunityBannerResponse",
+    "CommunityDetail",
+    "CommunityIconResponse",
     "CommunityMember",
+    "CommunityRule",
     "ConflictError",
+    "ConsentSummary",
     "ErrorCode",
     "FeedWindow",
     "ForbiddenError",
@@ -89,6 +107,11 @@ __all__ = [
     "InvalidCursorError",
     "InvalidKeyError",
     "Invitation",
+    "LegalDocumentResponse",
+    "LegalDocumentSlug",
+    "LegalIndexResponse",
+    "LegalLang",
+    "LegalProblemLinks",
     "MetaVersionResponse",
     "NotFoundError",
     "Page",
@@ -98,7 +121,10 @@ __all__ = [
     "RateLimit",
     "RateLimitError",
     "Report",
+    "ReportViewsRequest",
+    "SaveStatusResponse",
     "Tag",
+    "TermsAcceptanceRequiredError",
     "UnsetSentinel",
     "UnsupportedMediaError",
     "ValidationError",

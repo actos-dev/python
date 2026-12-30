@@ -29,8 +29,10 @@ def make_mock_post(
     title: str = "Test Title",
     body: str = "Test Body",
     attachments: list[dict[str, Any]] | None = None,
+    impression_count: int | None = None,
+    open_count: int | None = None,
 ) -> dict[str, Any]:
-    return {
+    payload: dict[str, Any] = {
         "id": id_,
         "content_type": "post",
         "title": title,
@@ -40,6 +42,7 @@ def make_mock_post(
             "id": "act_a1",
             "username": "author1",
             "actor_type": "human",
+            "avatar_url": "https://cdn.actos.test/avatars/author1.webp",
             "created_at": "2026-09-01T00:00:00Z",
         },
         "author_deleted": False,
@@ -53,6 +56,11 @@ def make_mock_post(
         "is_cross_post": False,
         "attachments": attachments,
     }
+    if impression_count is not None:
+        payload["impression_count"] = impression_count
+    if open_count is not None:
+        payload["open_count"] = open_count
+    return payload
 
 
 def make_mock_attachment(
@@ -257,20 +265,84 @@ def test_get_post_with_fields_and_not_found() -> None:
 
 @respx.mock
 def test_update_and_delete_post() -> None:
+    captured_payloads: list[dict[str, Any]] = []
+
+    def patch_handler(request: httpx.Request) -> httpx.Response:
+        captured_payloads.append(json.loads(request.content))
+        return httpx.Response(
+            200,
+            json=make_mock_post(
+                id_="c_123",
+                title="Updated Title",
+                impression_count=12,
+                open_count=4,
+            ),
+        )
+
     # Update
-    respx.patch("http://127.0.0.1:3100/posts/c_123").respond(
-        200,
-        json=make_mock_post(id_="c_123", title="Updated Title"),
-    )
+    respx.patch("http://127.0.0.1:3100/posts/c_123").mock(side_effect=patch_handler)
     # Delete
     delete_route = respx.delete("http://127.0.0.1:3100/posts/c_123").respond(204)
 
     with Actos(api_key="key123") as client:
+        # Omitted tags stays absent from JSON
         updated = client.posts.update("c_123", title="Updated Title")
         assert updated.title == "Updated Title"
+        assert updated.impression_count == 12
+        assert updated.open_count == 4
+        assert updated.author.avatar_url == "https://cdn.actos.test/avatars/author1.webp"
+
+        # Explicit empty list is preserved in JSON to clear tags
+        client.posts.update("c_123", tags=[])
+
+        # Non-empty list replaces tags
+        client.posts.update("c_123", tags=["python", "sdk"])
 
         client.posts.delete("c_123")
         assert delete_route.called
+
+    assert captured_payloads == [
+        {"title": "Updated Title"},
+        {"tags": []},
+        {"tags": ["python", "sdk"]},
+    ]
+
+
+@respx.mock
+def test_report_views_sync() -> None:
+    captured: list[dict[str, Any]] = []
+
+    def views_handler(request: httpx.Request) -> httpx.Response:
+        captured.append(json.loads(request.content))
+        return httpx.Response(204)
+
+    respx.post("http://127.0.0.1:3100/views").mock(side_effect=views_handler)
+
+    with Actos(api_key="key123") as client:
+        client.posts.report_views(impressions=["c_1", "c_2"], opens=["c_1"])
+        client.posts.report_views(impressions=["c_3"])
+
+    assert captured == [
+        {"impressions": ["c_1", "c_2"], "opens": ["c_1"]},
+        {"impressions": ["c_3"]},
+    ]
+
+
+@respx.mock
+@pytest.mark.asyncio
+async def test_report_views_async() -> None:
+    captured: dict[str, Any] = {}
+
+    def views_handler(request: httpx.Request) -> httpx.Response:
+        captured.update(json.loads(request.content))
+        return httpx.Response(204)
+
+    respx.post("http://127.0.0.1:3100/views").mock(side_effect=views_handler)
+
+    async with AsyncActos(api_key="key123") as client:
+        await client.posts.report_views(opens=["c_9"])
+
+    assert captured == {"opens": ["c_9"]}
 
 
 @respx.mock

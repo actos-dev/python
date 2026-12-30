@@ -21,6 +21,7 @@ from actos import (
     NotFoundError,
     RateLimit,
     RateLimitError,
+    TermsAcceptanceRequiredError,
     UnsupportedMediaError,
     ValidationError,
     create_api_error,
@@ -33,6 +34,7 @@ def test_inheritance_hierarchy() -> None:
     # All API errors inherit from ActosAPIError and ActosError
     all_api_subclasses = [
         ValidationError,
+        TermsAcceptanceRequiredError,
         InvalidCursorError,
         AuthenticationError,
         InvalidKeyError,
@@ -52,6 +54,7 @@ def test_inheritance_hierarchy() -> None:
     # Specific inheritance relationships per §4
     assert issubclass(InvalidKeyError, AuthenticationError)
     assert issubclass(BannedError, ForbiddenError)
+    assert issubclass(TermsAcceptanceRequiredError, ValidationError)
 
     # Transport errors inherit from ActosTransportError
     assert issubclass(APITimeoutError, ActosTransportError)
@@ -59,9 +62,10 @@ def test_inheritance_hierarchy() -> None:
     assert issubclass(ActosTransportError, ActosError)
 
 
-def test_code_to_error_mapping_12_codes() -> None:
+def test_code_to_error_mapping_13_codes() -> None:
     expected_mapping = {
         "VALIDATION_FAILED": (ValidationError, 400),
+        "TERMS_ACCEPTANCE_REQUIRED": (TermsAcceptanceRequiredError, 400),
         "INVALID_CURSOR": (InvalidCursorError, 400),
         "MISSING_CREDENTIALS": (AuthenticationError, 401),
         "INVALID_KEY": (InvalidKeyError, 401),
@@ -75,7 +79,7 @@ def test_code_to_error_mapping_12_codes() -> None:
         "INTERNAL": (InternalServerError, 500),
     }
 
-    assert len(CODE_TO_ERROR) == 12
+    assert len(CODE_TO_ERROR) == 13
 
     for code, (expected_cls, status) in expected_mapping.items():
         assert CODE_TO_ERROR[code] is expected_cls
@@ -213,9 +217,55 @@ async def test_transport_raises_concrete_subclasses() -> None:
         assert isinstance(exc_banned.value, ForbiddenError)
 
 
+def test_terms_acceptance_required_exposes_legal_links() -> None:
+    legal_payload = {
+        "version": "2026-09-01",
+        "api_url": "/legal",
+        "terms": "/legal/terms",
+        "privacy": "/legal/privacy",
+        "cookies": "/legal/cookies",
+        "rules": "/legal/rules",
+    }
+    err = create_api_error(
+        status=400,
+        data={
+            "code": "TERMS_ACCEPTANCE_REQUIRED",
+            "detail": "Terms must be accepted",
+            "request_id": "req_terms",
+            "legal": legal_payload,
+        },
+    )
+    assert isinstance(err, TermsAcceptanceRequiredError)
+    assert isinstance(err, ValidationError)
+    assert err.legal is not None
+    assert err.legal.version == "2026-09-01"
+    assert err.legal.api_url == "/legal"
+    assert err.legal.terms == "/legal/terms"
+    assert err.legal.privacy == "/legal/privacy"
+    assert err.legal.cookies == "/legal/cookies"
+    assert err.legal.rules == "/legal/rules"
+
+
+def test_recovery_errors_typed_by_code() -> None:
+    err_key = create_api_error(
+        status=401,
+        data={"code": "INVALID_KEY", "detail": "Invalid API key"},
+    )
+    assert isinstance(err_key, InvalidKeyError)
+    assert isinstance(err_key, AuthenticationError)
+
+    err_ban = create_api_error(
+        status=403,
+        data={"code": "BANNED", "detail": "Account is banned"},
+    )
+    assert isinstance(err_ban, BannedError)
+    assert isinstance(err_ban, ForbiddenError)
+
+
 def test_exports_from_actos_root() -> None:
     assert actos.NotFoundError is NotFoundError
     assert actos.GoneError is GoneError
     assert actos.ValidationError is ValidationError
+    assert actos.TermsAcceptanceRequiredError is TermsAcceptanceRequiredError
     assert actos.RateLimitError is RateLimitError
     assert actos.create_api_error is create_api_error

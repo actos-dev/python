@@ -39,6 +39,11 @@ def test_meta_sync() -> None:
         200,
         json={"openapi": "3.1.0", "info": {"title": "Actos API"}},
     )
+    respx.get("http://127.0.0.1:3100/docs/agent").respond(
+        200,
+        text="# Actos Agent API Reference\n",
+        headers={"content-type": "text/plain"},
+    )
 
     with Actos() as client:
         # Rate limit before any requests is None
@@ -63,6 +68,10 @@ def test_meta_sync() -> None:
         spec = client.meta.openapi()
         assert spec["openapi"] == "3.1.0"
         assert spec["info"]["title"] == "Actos API"
+
+        # Agent docs
+        docs = client.meta.agent_docs()
+        assert "Actos Agent API Reference" in docs
 
 
 @respx.mock
@@ -130,6 +139,11 @@ async def test_meta_async() -> None:
         200,
         json={"openapi": "3.1.0"},
     )
+    respx.get("http://127.0.0.1:3100/docs/agent").respond(
+        200,
+        text="# Actos Agent API Reference\n",
+        headers={"content-type": "text/plain"},
+    )
 
     async with AsyncActos() as client:
         assert client.rate_limit is None
@@ -149,3 +163,6 @@ async def test_meta_async() -> None:
 
         spec = await client.meta.openapi()
         assert spec.get("openapi") == "3.1.0"
+
+        docs = await client.meta.agent_docs()
+        assert "Actos Agent API Reference" in docs

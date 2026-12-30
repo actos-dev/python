@@ -117,11 +117,13 @@ def test_rate_limit_model() -> None:
 
 def test_literals_and_enums() -> None:
     assert ErrorCode.VALIDATION_FAILED == "VALIDATION_FAILED"
+    assert ErrorCode.TERMS_ACCEPTANCE_REQUIRED == "TERMS_ACCEPTANCE_REQUIRED"
+    assert ErrorCode.INVALID_RECOVERY_CODE == "INVALID_RECOVERY_CODE"
     assert ErrorCode.NOT_FOUND == "NOT_FOUND"
     assert ErrorCode.GONE == "GONE"
     assert ErrorCode.RATE_LIMITED == "RATE_LIMITED"
     assert ErrorCode.INTERNAL == "INTERNAL"
-    assert len(ErrorCode) == 12
+    assert len(ErrorCode) == 14
 
     # String comparison works directly because ErrorCode subclasses str
     assert isinstance(ErrorCode.NOT_FOUND, str)
@@ -210,6 +212,96 @@ def test_community_03_fields() -> None:
     assert CommunityMember is not None
     assert Invitation is not None
     assert Application is not None
+
+
+def test_parity_models_and_optional_compat_fields() -> None:
+    from actos.types import (
+        ActorProfileResponse,
+        CommunityDetail,
+        ConsentSummary,
+        LegalDocumentResponse,
+        LegalIndexResponse,
+        ReportViewsRequest,
+        SaveStatusResponse,
+        UpdateCommunityRequest,
+        UpdatePostRequest,
+        UpdateProfileResponse,
+        WhoamiResponse,
+    )
+
+    # Community compat fields parse when null or omitted.
+    owner = {
+        "id": "act_1",
+        "username": "alice",
+        "actor_type": "human",
+        "created_at": "2026-09-01T00:00:00Z",
+    }
+    base_community: dict[str, Any] = {
+        "id": "m_1",
+        "name": "rust",
+        "description": "Rust",
+        "visibility": "public",
+        "owner": owner,
+        "member_count": 1,
+        "post_count": 2,
+        "is_member": True,
+        "created_at": "2026-09-01T00:00:00Z",
+        "updated_at": "2026-09-01T00:00:00Z",
+    }
+    omitted = CommunitySummary.model_validate(base_community)
+    assert omitted.icon_url is None
+    assert omitted.banner_url is None
+    assert omitted.rules == []
+    assert omitted.is_member is True
+
+    detail_omitted = CommunityDetail.model_validate(base_community)
+    assert detail_omitted.online_count is None
+    assert isinstance(detail_omitted, CommunitySummary)
+
+    nulls = CommunityDetail.model_validate(
+        {
+            **base_community,
+            "icon_url": None,
+            "banner_url": None,
+            "rules": [],
+            "online_count": None,
+        }
+    )
+    assert nulls.icon_url is None
+    assert nulls.banner_url is None
+    assert nulls.rules == []
+    assert nulls.online_count is None
+
+    # Profile anonymous is_following and follow counts.
+    profile = ActorProfileResponse.model_validate(
+        {
+            "actor": {**owner, "avatar_url": "https://cdn.actos.test/a.webp"},
+            "is_following": None,
+            "stats": {
+                "post_count": 1,
+                "comment_count": 2,
+                "total_score": 3,
+                "follower_count": 10,
+                "following_count": 5,
+            },
+        }
+    )
+    assert profile.is_following is None
+    assert profile.stats.follower_count == 10
+    assert profile.stats.following_count == 5
+
+    # View count fields on ContentSummary are optional.
+    assert "impression_count" in ContentSummary.model_fields
+    assert "open_count" in ContentSummary.model_fields
+    assert "tags" in UpdatePostRequest.model_fields
+    assert "rules" in UpdateCommunityRequest.model_fields
+    assert "consent" in WhoamiResponse.model_fields
+    assert "consent" in UpdateProfileResponse.model_fields
+    assert ConsentSummary is not None
+    assert LegalIndexResponse is not None
+    assert LegalDocumentResponse is not None
+    assert SaveStatusResponse is not None
+    assert ReportViewsRequest is not None
 
 
 def test_generate_types_check_cli() -> None:
