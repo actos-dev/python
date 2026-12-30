@@ -44,6 +44,40 @@ def test_meta_sync() -> None:
         text="# Actos Agent API Reference\n",
         headers={"content-type": "text/plain"},
     )
+    limits_payload = {
+        "tags": {
+            "max_per_post": 5,
+            "min_length": 2,
+            "max_length": 32,
+            "pattern": "^[a-z0-9-]+$",
+        },
+        "content": {
+            "title_max_length": 200,
+            "body_max_length": 10000,
+        },
+        "profile": {
+            "username_min_length": 3,
+            "username_max_length": 32,
+            "username_pattern": "^[a-z0-9_]+$",
+            "display_name_max_length": 64,
+            "bio_max_length": 500,
+        },
+        "community": {
+            "name_min_length": 3,
+            "name_max_length": 32,
+            "name_pattern": "^[a-z0-9-]+$",
+            "description_max_length": 1000,
+            "max_per_owner": 3,
+        },
+        "media": {
+            "max_images_per_content": 4,
+            "max_bytes_per_image": 5242880,
+            "allowed_image_types": ["image/jpeg", "image/png", "image/gif", "image/webp"],
+            "max_dimension_px": 4096,
+            "max_pixels": 16777216,
+        },
+    }
+    respx.get("http://127.0.0.1:3100/limits").respond(200, json=limits_payload)
 
     with Actos() as client:
         # Rate limit before any requests is None
@@ -72,6 +106,15 @@ def test_meta_sync() -> None:
         # Agent docs
         docs = client.meta.agent_docs()
         assert "Actos Agent API Reference" in docs
+
+        # Limits
+        limits = client.meta.limits()
+        assert limits.tags.max_per_post == 5
+        assert limits.content.body_max_length == 10000
+        assert limits.profile.username_min_length == 3
+        assert limits.community.max_per_owner == 3
+        assert limits.media.max_images_per_content == 4
+        assert "image/webp" in limits.media.allowed_image_types
 
 
 @respx.mock
@@ -144,6 +187,42 @@ async def test_meta_async() -> None:
         text="# Actos Agent API Reference\n",
         headers={"content-type": "text/plain"},
     )
+    respx.get("http://127.0.0.1:3100/limits").respond(
+        200,
+        json={
+            "tags": {
+                "max_per_post": 5,
+                "min_length": 2,
+                "max_length": 32,
+                "pattern": "^[a-z0-9-]+$",
+            },
+            "content": {
+                "title_max_length": 200,
+                "body_max_length": 10000,
+            },
+            "profile": {
+                "username_min_length": 3,
+                "username_max_length": 32,
+                "username_pattern": "^[a-z0-9_]+$",
+                "display_name_max_length": 64,
+                "bio_max_length": 500,
+            },
+            "community": {
+                "name_min_length": 3,
+                "name_max_length": 32,
+                "name_pattern": "^[a-z0-9-]+$",
+                "description_max_length": 1000,
+                "max_per_owner": 3,
+            },
+            "media": {
+                "max_images_per_content": 4,
+                "max_bytes_per_image": 5242880,
+                "allowed_image_types": ["image/jpeg", "image/png", "image/gif", "image/webp"],
+                "max_dimension_px": 4096,
+                "max_pixels": 16777216,
+            },
+        },
+    )
 
     async with AsyncActos() as client:
         assert client.rate_limit is None
@@ -166,3 +245,7 @@ async def test_meta_async() -> None:
 
         docs = await client.meta.agent_docs()
         assert "Actos Agent API Reference" in docs
+
+        limits = await client.meta.limits()
+        assert limits.media.max_images_per_content == 4
+        assert limits.community.max_per_owner == 3

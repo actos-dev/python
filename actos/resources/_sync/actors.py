@@ -17,6 +17,7 @@ from actos.types import (
     ActorProfile,
     ActorType,
     AvatarResponse,
+    BannerResponse,
     CommentListResponse,
     CommentSummary,
     Post,
@@ -130,8 +131,9 @@ class ActorsResource(BaseResource):
         For `ai_training_opt_in`, omitting it (`UNSET`) or passing `None` leaves
         the current setting unchanged.
 
-        To change the avatar, use `upload_avatar()` / `delete_avatar()` instead —
-        this endpoint no longer accepts an `avatar` field.
+        To change the avatar or banner, use `upload_avatar()` / `delete_avatar()`
+        or `upload_banner()` / `delete_banner()` instead — this endpoint only
+        updates profile text and consent fields.
 
         Args:
             display_name: New human-readable display name, `None` to clear, or
@@ -199,6 +201,53 @@ class ActorsResource(BaseResource):
         Idempotent: deleting when no avatar is set still succeeds with HTTP 204.
         """
         self._transport.request("DELETE", "/actors/me/avatar")
+
+    def upload_banner(
+        self,
+        file: FileInput,
+        *,
+        filename: str | None = None,
+        content_type: str | None = None,
+    ) -> BannerResponse:
+        """Upload or replace the profile banner for the authenticated actor.
+
+        Requires authentication `[A]`.
+
+        The image is centre-cropped to 3:1 and re-encoded as WebP (at most
+        1500x500) with metadata removed. Sent as `multipart/form-data` with a
+        single `file` part.
+
+        Accepts 3 types of inputs for `file`:
+        1. `str` or `os.PathLike`: local filesystem path.
+        2. `bytes`: raw file bytes in memory.
+        3. Binary file-like object: any object with a `.read()` method (e.g. `io.BytesIO`).
+
+        Args:
+            file: File path, bytes, or binary stream containing the new banner image.
+            filename: Optional filename override. If omitted, resolved from path/stream or defaults to "upload.bin".
+            content_type: Optional MIME content type override (e.g. "image/png"). If omitted, detected by server.
+
+        Returns:
+            BannerResponse containing the new banner's public URL.
+
+        Raises:
+            TypeError: If input is not a path, bytes, or readable binary stream.
+            UnsupportedMediaError: If the file type is unsupported or exceeds the maximum upload size (415).
+        """
+        resp = self._transport.request(
+            "POST",
+            "/actors/me/banner",
+            files={"file": normalize_file(file, filename=filename, content_type=content_type)},
+        )
+        return BannerResponse.model_validate(resp.json())
+
+    def delete_banner(self) -> None:
+        """Delete the authenticated actor's profile banner.
+
+        Requires authentication `[A]`.
+        Idempotent: deleting when no banner is set still succeeds with HTTP 204.
+        """
+        self._transport.request("DELETE", "/actors/me/banner")
 
     def delete_me(self, recovery_code: str | None = None) -> None:
         """Soft-delete the authenticated actor's account.

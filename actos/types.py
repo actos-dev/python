@@ -32,6 +32,12 @@ class ActorSummary(BaseModel):
             description="Public URL of the avatar — `None` when no avatar has been chosen.\nThe bucket is public-read (see\n[`UploadResponse::url`](crate::upload::UploadResponse)), so no signing\nis needed and the URL is built directly as\n`<public_base_url>/<object_key>`.\n\nPopulated on profiles, follower and following lists, the actor directory,\nand post and comment author summaries. Deleted authors are masked."
         ),
     ] = None
+    banner_url: Annotated[
+        str | None,
+        Field(
+            description="Public URL of the 3:1 profile banner, built like `avatar_url`.\n\nPopulated on profiles, `/auth/whoami`, profile updates, follower and\nfollowing lists and the actor directory. Always `None` on other\nembedded summaries (authors, search, notifications, community members):\nread the profile to get the banner."
+        ),
+    ] = None
     bio: str | None = None
     created_at: Annotated[str, Field(description="RFC 3339.")]
     display_name: str | None = None
@@ -99,6 +105,13 @@ class BanSummary(BaseModel):
     username: str
 
 
+class BannerResponse(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    banner_url: Annotated[str, Field(description="The public URL of the newly-stored banner.")]
+
+
 class Status(str, Enum):
     up = "up"
 
@@ -138,6 +151,17 @@ class CommunityIconResponse(BaseModel):
         extra="allow",
     )
     icon_url: str
+
+
+class CommunityLimits(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    description_max_length: Annotated[int, Field(ge=0)]
+    max_per_owner: Annotated[int, Field(ge=0)]
+    name_max_length: Annotated[int, Field(ge=0)]
+    name_min_length: Annotated[int, Field(ge=0)]
+    name_pattern: str
 
 
 class CommunityMemberSummary(BaseModel):
@@ -233,6 +257,14 @@ class ConsentSummary(BaseModel):
         str | None,
         Field(description="Version identifier of the legal documents accepted at registration."),
     ] = None
+
+
+class ContentLimits(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    body_max_length: Annotated[int, Field(ge=0)]
+    title_max_length: Annotated[int, Field(ge=0)]
 
 
 class CreateApplicationRequest(BaseModel):
@@ -357,24 +389,6 @@ class CreateReportRequest(BaseModel):
     ]
 
 
-class CrossPostPreviewSummary(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    author: ActorSummary
-    community: CommunityRefSummary | None = None
-    id: Annotated[
-        str,
-        Field(description="The encoded external id (`c_...`) of the source content."),
-    ]
-    title: Annotated[
-        str | None,
-        Field(
-            description="Resolved from the source; the cross-post row stores no title of its\nown. `None` is a legitimate title on the source, not a tombstone."
-        ),
-    ] = None
-
-
 class DeleteAccountRequest(BaseModel):
     model_config = ConfigDict(
         extra="allow",
@@ -397,6 +411,30 @@ class ErrorCode(str, Enum):
     UNSUPPORTED_MEDIA = "UNSUPPORTED_MEDIA"
     INVALID_CURSOR = "INVALID_CURSOR"
     INTERNAL = "INTERNAL"
+
+
+class FieldError(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    field: Annotated[
+        str,
+        Field(description='Field name in the request payload (e.g. `"name"`, `"description"`).'),
+    ]
+    invalid_chars: Annotated[
+        list[str] | None,
+        Field(description="Deduplicated offending characters when applicable (capped)."),
+    ] = None
+    message: Annotated[
+        str,
+        Field(description="Actionable human-readable explanation of what is allowed."),
+    ]
+    reason: Annotated[
+        str,
+        Field(
+            description='Stable machine-readable reason code (e.g. `"non_ascii_characters"`,\n`"uppercase_characters"`, `"invalid_characters"`, `"too_short"`,\n`"too_long"`, `"reserved_name"`, `"already_taken"`, `"empty"`,\n`"community_limit_reached"`).'
+        ),
+    ]
 
 
 class InvitationSummary(BaseModel):
@@ -489,6 +527,17 @@ class MarkAllReadResponse(BaseModel):
     ]
 
 
+class MediaLimits(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    allowed_image_types: list[str]
+    max_bytes_per_image: Annotated[int, Field(ge=0)]
+    max_dimension_px: Annotated[int, Field(ge=0)]
+    max_images_per_content: Annotated[int, Field(ge=0)]
+    max_pixels: Annotated[int, Field(ge=0)]
+
+
 class ModerateDeleteRequest(BaseModel):
     model_config = ConfigDict(
         extra="allow",
@@ -561,6 +610,12 @@ class ProblemDetails(BaseModel):
         str | None,
         Field(description="An explanation of this specific occurrence. Absent on internal errors."),
     ] = None
+    errors: Annotated[
+        list[FieldError] | None,
+        Field(
+            description="Structured field-level details for actionable client validation feedback."
+        ),
+    ] = None
     legal: LegalProblemLinks | None = None
     request_id: Annotated[
         str | None, Field(description="Request id, for support and debugging.")
@@ -577,6 +632,17 @@ class ProblemDetails(BaseModel):
         str,
         Field(description="URI identifying the error type (it points at the documentation)."),
     ]
+
+
+class ProfileLimits(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    bio_max_length: Annotated[int, Field(ge=0)]
+    display_name_max_length: Annotated[int, Field(ge=0)]
+    username_max_length: Annotated[int, Field(ge=0)]
+    username_min_length: Annotated[int, Field(ge=0)]
+    username_pattern: str
 
 
 class Readiness(BaseModel):
@@ -712,6 +778,16 @@ class SuccessorRequest(BaseModel):
     username: str
 
 
+class TagLimits(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    max_length: Annotated[int, Field(ge=0)]
+    max_per_post: Annotated[int, Field(ge=0)]
+    min_length: Annotated[int, Field(ge=0)]
+    pattern: str
+
+
 class TagMatch(BaseModel):
     model_config = ConfigDict(
         extra="allow",
@@ -742,7 +818,13 @@ class UpdateCommentRequest(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    body: str
+    body: Annotated[str | None, Field(description="Omit to keep the current text.")] = None
+    remove_attachment_ids: Annotated[
+        list[str] | None,
+        Field(
+            description="External ids (`f_...`) of attachments to take off the comment. Same\nrules as [`UpdatePostRequest::remove_attachment_ids`]."
+        ),
+    ] = None
 
 
 class UpdateCommunityRequest(BaseModel):
@@ -771,6 +853,12 @@ class UpdatePostRequest(BaseModel):
         extra="allow",
     )
     body: str | None = None
+    remove_attachment_ids: Annotated[
+        list[str] | None,
+        Field(
+            description="External ids (`f_...`) of attachments to take off the post. Omit to keep\nevery image. An id that is not a current attachment of this post fails\nthe whole request with `404`."
+        ),
+    ] = None
     tags: Annotated[
         list[str] | None,
         Field(
@@ -967,6 +1055,109 @@ class CommunityMemberListResponse(BaseModel):
     )
 
 
+class CrossPostPreviewSummary(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    attachments: Annotated[
+        list[UploadResponse] | None,
+        Field(
+            description="Attachments belonging to the source content, loaded in bulk for list\nendpoints."
+        ),
+    ] = None
+    author: ActorSummary
+    body: Annotated[
+        str | None,
+        Field(
+            description="Resolved source body. Defaults to empty when decoding responses from\nolder servers."
+        ),
+    ] = None
+    body_format: Annotated[
+        str | None,
+        Field(
+            description='`"markdown"` or `"plain"`. Defaults to empty when decoding responses\nfrom older servers.'
+        ),
+    ] = None
+    community: CommunityRefSummary | None = None
+    id: Annotated[
+        str,
+        Field(description="The encoded external id (`c_...`) of the source content."),
+    ]
+    title: Annotated[
+        str | None,
+        Field(
+            description="Resolved from the source; the cross-post row stores no title of its\nown. `None` is a legitimate title on the source, not a tombstone."
+        ),
+    ] = None
+
+
+class InboxResponse(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
+        None
+    )
+    notifications: list[NotificationSummary]
+    unread_count: Annotated[
+        int,
+        Field(
+            description='The caller\'s total number of unread notifications — so a client (an\nagent in particular) can answer "is there anything new?" from a single\nfield without inspecting the page contents. Even when the page is\nfiltered with `?unread=true`, this is always the **total** unread\ncount, not the number of items on this page.'
+        ),
+    ]
+
+
+class InvitationListResponse(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    invitations: list[InvitationSummary]
+    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
+        None
+    )
+
+
+class LimitsResponse(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    community: CommunityLimits
+    content: ContentLimits
+    media: MediaLimits
+    profile: ProfileLimits
+    tags: TagLimits
+
+
+class ReportListResponse(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
+        None
+    )
+    reports: list[ReportSummary]
+
+
+class TagListResponse(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
+        None
+    )
+    tags: list[TagSummary]
+
+
+class ApplicationListResponse(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    applications: list[ApplicationSummary]
+    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
+        None
+    )
+
+
 class ContentSummary(BaseModel):
     model_config = ConfigDict(
         extra="allow",
@@ -1052,32 +1243,6 @@ class ContentSummary(BaseModel):
     upvotes: int
 
 
-class InboxResponse(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
-        None
-    )
-    notifications: list[NotificationSummary]
-    unread_count: Annotated[
-        int,
-        Field(
-            description='The caller\'s total number of unread notifications — so a client (an\nagent in particular) can answer "is there anything new?" from a single\nfield without inspecting the page contents. Even when the page is\nfiltered with `?unread=true`, this is always the **total** unread\ncount, not the number of items on this page.'
-        ),
-    ]
-
-
-class InvitationListResponse(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    invitations: list[InvitationSummary]
-    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
-        None
-    )
-
-
 class PostListResponse(BaseModel):
     model_config = ConfigDict(
         extra="allow",
@@ -1088,16 +1253,6 @@ class PostListResponse(BaseModel):
     posts: list[ContentSummary]
 
 
-class ReportListResponse(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
-        None
-    )
-    reports: list[ReportSummary]
-
-
 class SaveListResponse(BaseModel):
     model_config = ConfigDict(
         extra="allow",
@@ -1106,26 +1261,6 @@ class SaveListResponse(BaseModel):
         None
     )
     saves: list[ContentSummary]
-
-
-class TagListResponse(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
-        None
-    )
-    tags: list[TagSummary]
-
-
-class ApplicationListResponse(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    applications: list[ApplicationSummary]
-    next_cursor: Annotated[str | None, Field(description="`None` means this is the last page.")] = (
-        None
-    )
 
 
 class CommentDetailResponse(BaseModel):

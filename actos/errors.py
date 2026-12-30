@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     import httpx
 
-    from actos.types import LegalProblemLinks, RateLimit
+    from actos.types import FieldError, LegalProblemLinks, RateLimit
 
 
 class ActosError(Exception):
@@ -41,6 +41,7 @@ class ActosAPIError(ActosError):
         type: URI reference identifying the problem type.
         raw_body: Raw response body (dict, str, etc.) if available.
         legal: Optional legal document links attached to TERMS_ACCEPTANCE_REQUIRED responses.
+        errors: Optional structured field-level validation/conflict details (RFC 9457).
     """
 
     code: str = "HTTP_ERROR"
@@ -57,6 +58,7 @@ class ActosAPIError(ActosError):
         type: str | None = None,
         raw_body: Any = None,
         legal: LegalProblemLinks | None = None,
+        errors: list[FieldError] | None = None,
     ) -> None:
         # Support both ActosAPIError("detail") and ActosAPIError(status, code, detail, ...)
         if isinstance(status, str):
@@ -78,6 +80,7 @@ class ActosAPIError(ActosError):
         self.type = type
         self.raw_body = raw_body
         self.legal = legal
+        self.errors = errors
 
         message = f"[{self.status} {self.code}] {self.detail}"
         if request_id:
@@ -193,6 +196,7 @@ class RateLimitError(ActosAPIError):
         type: str | None = None,
         raw_body: Any = None,
         legal: LegalProblemLinks | None = None,
+        errors: list[FieldError] | None = None,
     ) -> None:
         super().__init__(
             status=status,
@@ -203,6 +207,7 @@ class RateLimitError(ActosAPIError):
             type=type,
             raw_body=raw_body,
             legal=legal,
+            errors=errors,
         )
         self.retry_after = retry_after
         self.rate_limit = rate_limit
@@ -291,6 +296,7 @@ def create_api_error(
     title: str | None = None
     type_: str | None = None
     legal: LegalProblemLinks | None = None
+    field_errors: list[FieldError] | None = None
     req_id = request_id
 
     if headers:
@@ -314,6 +320,16 @@ def create_api_error(
 
             with contextlib.suppress(Exception):
                 legal = _LegalProblemLinks.model_validate(data["legal"])
+        if isinstance(data.get("errors"), list):
+            from actos.types import FieldError as _FieldError
+
+            parsed_errors: list[FieldError] = []
+            for item in data["errors"]:
+                if isinstance(item, dict):
+                    with contextlib.suppress(Exception):
+                        parsed_errors.append(_FieldError.model_validate(item))
+            if parsed_errors:
+                field_errors = parsed_errors
         if not req_id:
             req_id = data.get("request_id") or data.get("requestId")
     elif isinstance(data, str) and data:
@@ -343,6 +359,7 @@ def create_api_error(
             type=type_,
             raw_body=data,
             legal=legal,
+            errors=field_errors,
             retry_after=retry_after,
             rate_limit=rate_limit,
         )
@@ -356,4 +373,5 @@ def create_api_error(
         type=type_,
         raw_body=data,
         legal=legal,
+        errors=field_errors,
     )

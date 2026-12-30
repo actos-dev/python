@@ -7,7 +7,7 @@ from typing import Any
 
 import actos
 from actos.resources._async.base import BaseResource
-from actos.types import HealthResponse, MetaVersionResponse, Version
+from actos.types import HealthResponse, LimitsResponse, MetaVersionResponse, Version
 
 
 class MetaResource(BaseResource):
@@ -75,3 +75,16 @@ class MetaResource(BaseResource):
             headers={"Accept": "text/plain"},
         )
         return resp.text
+
+    async def limits(self) -> LimitsResponse:
+        """Retrieve active validation and upload limits (`GET /limits`).
+
+        Public, cacheable source of truth for text lengths, tag rules,
+        community limits, image count, max bytes per image, and accepted
+        MIME types. Exempt from authentication and rate limiting.
+
+        Returns:
+            LimitsResponse containing tag, content, profile, community, and media limits.
+        """
+        resp = await self._transport.request("GET", "/limits")
+        return LimitsResponse.model_validate(resp.json())

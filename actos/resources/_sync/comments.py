@@ -181,24 +181,52 @@ class CommentsResource(BaseResource):
         resp = self._transport.request("GET", f"/comments/{quote(id, safe='')}")
         return CommentDetail.model_validate(resp.json())
 
-    def update(self, id: str, body: str) -> Comment:
-        """Update the body text of an existing comment.
+    def update(
+        self,
+        id: str,
+        body: str | None = None,
+        *,
+        remove_attachment_ids: Sequence[str] | None = None,
+        files: Sequence[FileInput] | None = None,
+    ) -> Comment:
+        """Update the body text and/or attachments of an existing comment.
 
         Requires authentication `[A]`.
 
+        When `files` is omitted the request is sent as plain `application/json`.
+        When `files` is given, the request is sent as `multipart/form-data` with
+        the JSON body carried in a `payload` part (`{}` if only adding images),
+        plus repeated `files` parts appended after any kept attachments.
+
         Args:
             id: Unique identifier of the comment.
-            body: Updated comment body text.
+            body: Updated comment body text. Omit to keep the current text.
+            remove_attachment_ids: Optional attachment IDs (`f_...`) to remove.
+            files: Optional image files (path, bytes, or binary stream) to add.
+                A comment may hold at most 4 images in total after the edit.
 
         Returns:
             The updated Comment object.
         """
-        payload = {"body": body}
-        resp = self._transport.request(
-            "PATCH",
-            f"/comments/{quote(id, safe='')}",
-            json=payload,
-        )
+        payload: dict[str, Any] = {}
+        if body is not None:
+            payload["body"] = body
+        if remove_attachment_ids is not None:
+            payload["remove_attachment_ids"] = list(remove_attachment_ids)
+
+        if files:
+            resp = self._transport.request(
+                "PATCH",
+                f"/comments/{quote(id, safe='')}",
+                data={"payload": json.dumps(payload)},
+                files=[("files", normalize_file(f)) for f in files],
+            )
+        else:
+            resp = self._transport.request(
+                "PATCH",
+                f"/comments/{quote(id, safe='')}",
+                json=payload,
+            )
         return Comment.model_validate(resp.json())
 
     def delete(self, id: str) -> None:
