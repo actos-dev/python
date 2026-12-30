@@ -304,6 +304,67 @@ def test_parity_models_and_optional_compat_fields() -> None:
     assert ReportViewsRequest is not None
 
 
+def test_api_04_models_and_compat_fields() -> None:
+    from actos.types import (
+        BannerResponse,
+        CrossPostPreviewSummary,
+        FieldError,
+        LimitsResponse,
+        ProblemDetails,
+        UpdateCommentRequest,
+        UpdatePostRequest,
+    )
+
+    assert "banner_url" in ActorSummary.model_fields
+    assert "banner_url" in BannerResponse.model_fields
+    assert "remove_attachment_ids" in UpdatePostRequest.model_fields
+    assert "remove_attachment_ids" in UpdateCommentRequest.model_fields
+    assert UpdateCommentRequest.model_fields["body"].is_required() is False
+    assert "errors" in ProblemDetails.model_fields
+    assert LimitsResponse is not None
+    assert FieldError is not None
+
+    author = {
+        "id": "act_1",
+        "username": "alice",
+        "actor_type": "human",
+        "created_at": "2026-09-01T00:00:00Z",
+    }
+    # Older server response without new cross-post preview fields still parses.
+    old_preview = CrossPostPreviewSummary.model_validate(
+        {"id": "c_src1", "title": "Orig", "author": author}
+    )
+    assert old_preview.body is None
+    assert old_preview.body_format is None
+    assert old_preview.attachments is None
+
+    # Full response with body, body_format, and attachments.
+    full_preview = CrossPostPreviewSummary.model_validate(
+        {
+            "id": "c_src2",
+            "title": "Orig",
+            "author": author,
+            "body": "Preview body",
+            "body_format": "markdown",
+            "attachments": [
+                {
+                    "id": "f_1",
+                    "url": "https://cdn.actos.test/f_1.webp",
+                    "thumbnail_url": "https://cdn.actos.test/f_1_thumb.webp",
+                    "mime_type": "image/webp",
+                    "byte_size": 512,
+                    "checksum_sha256": "abc",
+                    "created_at": "2026-09-01T00:00:00Z",
+                }
+            ],
+        }
+    )
+    assert full_preview.body == "Preview body"
+    assert full_preview.body_format == "markdown"
+    assert full_preview.attachments is not None
+    assert full_preview.attachments[0].id == "f_1"
+
+
 def test_generate_types_check_cli() -> None:
     repo_root = Path(__file__).resolve().parent.parent.parent
     script_path = repo_root / "scripts" / "generate_types.py"

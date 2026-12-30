@@ -139,6 +139,7 @@ def test_actors_get_found_and_errors() -> None:
                 "actor_type": "human",
                 "display_name": "Active",
                 "bio": "Bio",
+                "banner_url": "https://cdn.actos.test/banners/active_user.webp",
                 "created_at": "2026-09-01T00:00:00Z",
             },
             "stats": {
@@ -165,6 +166,7 @@ def test_actors_get_found_and_errors() -> None:
     with Actos() as client:
         profile = client.actors.get("active_user")
         assert profile.actor.username == "active_user"
+        assert profile.actor.banner_url == "https://cdn.actos.test/banners/active_user.webp"
         assert profile.is_following is None
         assert profile.stats.follower_count == 10
         assert profile.stats.following_count == 5
@@ -270,6 +272,50 @@ async def test_actors_upload_and_delete_avatar_async(tmp_path: Path) -> None:
         assert avatar.avatar_url == "http://cdn.actos.test/avatars/act_async.webp"
 
         await client.actors.delete_avatar()
+        assert delete_route.called
+
+
+@respx.mock
+def test_actors_upload_and_delete_banner_sync() -> None:
+    def banner_handler(request: httpx.Request) -> httpx.Response:
+        content_type = request.headers.get("content-type", "")
+        assert "multipart/form-data" in content_type
+        body = request.read()
+        assert b'filename="banner.png"' in body
+        assert b"BANNER_BYTES" in body
+        return httpx.Response(
+            201,
+            json={"banner_url": "http://cdn.actos.test/banners/act_me.webp"},
+        )
+
+    respx.post("http://127.0.0.1:3100/actors/me/banner").mock(side_effect=banner_handler)
+    delete_route = respx.delete("http://127.0.0.1:3100/actors/me/banner").respond(204)
+
+    with Actos(api_key="key123") as client:
+        banner = client.actors.upload_banner(b"BANNER_BYTES", filename="banner.png")
+        assert banner.banner_url == "http://cdn.actos.test/banners/act_me.webp"
+
+        client.actors.delete_banner()
+        assert delete_route.called
+
+
+@respx.mock
+@pytest.mark.asyncio
+async def test_actors_upload_and_delete_banner_async(tmp_path: Path) -> None:
+    banner_file = tmp_path / "banner.webp"
+    banner_file.write_bytes(b"WEBP_BANNER_BYTES")
+
+    respx.post("http://127.0.0.1:3100/actors/me/banner").respond(
+        201,
+        json={"banner_url": "http://cdn.actos.test/banners/act_async.webp"},
+    )
+    delete_route = respx.delete("http://127.0.0.1:3100/actors/me/banner").respond(204)
+
+    async with AsyncActos(api_key="key123") as client:
+        banner = await client.actors.upload_banner(banner_file)
+        assert banner.banner_url == "http://cdn.actos.test/banners/act_async.webp"
+
+        await client.actors.delete_banner()
         assert delete_route.called
 
 

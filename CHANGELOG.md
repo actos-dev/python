@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Editing post and comment attachments** (`#8`): `client.posts.update()` and `client.comments.update()` now accept optional `remove_attachment_ids` and `files`. Omitting `files` keeps `application/json`; passing `files` sends `multipart/form-data` with a JSON `payload` part (`{}` when only adding images) and repeated `files` parts. `body` on `comments.update()` is now optional.
+- **Actor profile banners** (`#9`): `client.actors.upload_banner()` (`POST /actors/me/banner`), `client.actors.delete_banner()` (`DELETE /actors/me/banner`), `BannerResponse`, and nullable `ActorSummary.banner_url`.
+- **Platform validation and upload limits** (`#10`): `client.meta.limits()` (`GET /limits`) returning `LimitsResponse` (`TagLimits`, `ContentLimits`, `ProfileLimits`, `CommunityLimits`, `MediaLimits`).
+- **Structured RFC 9457 field errors** (`#10`): `FieldError` and optional `errors` on `ProblemDetails` and `ActosAPIError` (parsed automatically by `create_api_error`).
+- **`CrossPostPreviewSummary` details** (`#10`): optional `body`, `body_format`, and `attachments` fields.
 - **`client.saves.status(content_ids)`** (`GET /me/saves/status`) for checking which content IDs are saved and visible to the caller.
 - **`tags` parameter on `client.posts.update()`**, using `UNSET` to distinguish omitted (keep existing tags) from `[]` (clear all tags).
 - **`client.legal`** with `index()` (`GET /legal`) and `get(doc, lang=...)` (`GET /legal/{doc}`).

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import httpx
@@ -275,3 +276,76 @@ async def test_async_comment_lifecycle() -> None:
         assert updated.body == "Async comment edited"
 
         await client.comments.delete("c_async1")
+
+
+@respx.mock
+def test_update_comment_remove_attachments_json_sync() -> None:
+    captured: dict[str, Any] = {}
+
+    def patch_handler(request: httpx.Request) -> httpx.Response:
+        assert request.headers.get("content-type", "").startswith("application/json")
+        captured.update(json.loads(request.content))
+        return httpx.Response(200, json=make_mock_comment(id_="c_att"))
+
+    respx.patch("http://127.0.0.1:3100/comments/c_att").mock(side_effect=patch_handler)
+
+    with Actos(api_key="key123") as client:
+        updated = client.comments.update("c_att", remove_attachment_ids=["f_1"])
+        assert updated.id == "c_att"
+
+    assert captured == {"remove_attachment_ids": ["f_1"]}
+
+
+@respx.mock
+def test_update_comment_add_and_replace_attachments_multipart_sync() -> None:
+    captured_payloads: list[dict[str, Any]] = []
+
+    def patch_handler(request: httpx.Request) -> httpx.Response:
+        assert "multipart/form-data" in request.headers.get("content-type", "")
+        raw = request.read()
+        assert b'name="payload"' in raw
+        assert b'name="files"' in raw
+        assert b"COMMENT_NEW_IMG" in raw
+        part = raw.split(b'name="payload"')[1].split(b"\r\n\r\n", 1)[1].split(b"\r\n--", 1)[0]
+        captured_payloads.append(json.loads(part))
+        return httpx.Response(200, json=make_mock_comment(id_="c_att"))
+
+    respx.patch("http://127.0.0.1:3100/comments/c_att").mock(side_effect=patch_handler)
+
+    with Actos(api_key="key123") as client:
+        # Adding only sends payload="{}"
+        client.comments.update("c_att", files=[b"COMMENT_NEW_IMG"])
+        # Body + remove + add
+        client.comments.update(
+            "c_att",
+            body="Updated",
+            remove_attachment_ids=["f_old"],
+            files=[b"COMMENT_NEW_IMG"],
+        )
+
+    assert captured_payloads == [
+        {},
+        {"body": "Updated", "remove_attachment_ids": ["f_old"]},
+    ]
+
+
+@respx.mock
+@pytest.mark.asyncio
+async def test_update_comment_attachments_async() -> None:
+    def patch_handler(request: httpx.Request) -> httpx.Response:
+        assert "multipart/form-data" in request.headers.get("content-type", "")
+        raw = request.read()
+        assert b'name="payload"' in raw
+        assert b'"remove_attachment_ids": ["f_rm"]' in raw
+        assert b"ASYNC_COMM_IMG" in raw
+        return httpx.Response(200, json=make_mock_comment(id_="c_async_att"))
+
+    respx.patch("http://127.0.0.1:3100/comments/c_async_att").mock(side_effect=patch_handler)
+
+    async with AsyncActos(api_key="key123") as client:
+        updated = await client.comments.update(
+            "c_async_att",
+            remove_attachment_ids=["f_rm"],
+            files=[b"ASYNC_COMM_IMG"],
+        )
+        assert updated.id == "c_async_att"

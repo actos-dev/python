@@ -262,6 +262,38 @@ def test_recovery_errors_typed_by_code() -> None:
     assert isinstance(err_ban, ForbiddenError)
 
 
+def test_problem_details_field_errors_parsed() -> None:
+    err = create_api_error(
+        status=400,
+        data={
+            "code": "VALIDATION_FAILED",
+            "detail": "Invalid community name",
+            "request_id": "req_fields",
+            "errors": [
+                {
+                    "field": "name",
+                    "reason": "uppercase_characters",
+                    "message": "Use lowercase letters only.",
+                    "invalid_chars": ["A", "B"],
+                },
+                {
+                    "field": "description",
+                    "reason": "too_long",
+                    "message": "Must be at most 1000 characters.",
+                },
+            ],
+        },
+    )
+    assert isinstance(err, ValidationError)
+    assert err.errors is not None
+    assert len(err.errors) == 2
+    assert err.errors[0].field == "name"
+    assert err.errors[0].reason == "uppercase_characters"
+    assert err.errors[0].invalid_chars == ["A", "B"]
+    assert err.errors[1].field == "description"
+    assert err.errors[1].invalid_chars is None
+
+
 def test_exports_from_actos_root() -> None:
     assert actos.NotFoundError is NotFoundError
     assert actos.GoneError is GoneError

@@ -147,8 +147,10 @@ class PostsResource(BaseResource):
         title: str | None = None,
         body: str | None = None,
         tags: Sequence[str] | UnsetSentinel = UNSET,
+        remove_attachment_ids: Sequence[str] | None = None,
+        files: Sequence[FileInput] | None = None,
     ) -> Post:
-        """Update the title, body, and/or tags of an existing post.
+        """Update the title, body, tags, and/or attachments of an existing post.
 
         Requires authentication `[A]`.
 
@@ -157,11 +159,19 @@ class PostsResource(BaseResource):
           - pass `tags=[]` to explicitly clear all tags,
           - pass a non-empty sequence to replace all tags.
 
+        When `files` is omitted the request is sent as plain `application/json`.
+        When `files` is given, the request is sent as `multipart/form-data` with
+        the JSON body carried in a `payload` part (`{}` if only adding images),
+        plus repeated `files` parts appended after any kept attachments.
+
         Args:
             id: Unique identifier of the post.
             title: New post title.
             body: New post text / markdown content.
             tags: Replacement tags, `[]` to clear, or `UNSET` to keep current tags.
+            remove_attachment_ids: Optional attachment IDs (`f_...`) to remove.
+            files: Optional image files (path, bytes, or binary stream) to add.
+                A post may hold at most 4 images in total after the edit.
 
         Returns:
             Updated Post object.
@@ -173,12 +183,22 @@ class PostsResource(BaseResource):
             payload["body"] = body
         if not isinstance(tags, UnsetSentinel) and tags is not None:
             payload["tags"] = list(tags)
+        if remove_attachment_ids is not None:
+            payload["remove_attachment_ids"] = list(remove_attachment_ids)
 
-        resp = self._transport.request(
-            "PATCH",
-            f"/posts/{quote(id, safe='')}",
-            json=payload,
-        )
+        if files:
+            resp = self._transport.request(
+                "PATCH",
+                f"/posts/{quote(id, safe='')}",
+                data={"payload": json.dumps(payload)},
+                files=[("files", normalize_file(f)) for f in files],
+            )
+        else:
+            resp = self._transport.request(
+                "PATCH",
+                f"/posts/{quote(id, safe='')}",
+                json=payload,
+            )
         return Post.model_validate(resp.json())
 
     def report_views(

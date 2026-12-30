@@ -479,3 +479,100 @@ async def test_create_post_with_files_sends_multipart_async() -> None:
         assert post.id == "p_async_files"
         assert post.attachments is not None
         assert post.attachments[0].id == "f_att2"
+
+
+# ============================================================================
+# Post attachment editing (remove_attachment_ids + multipart PATCH)
+# ============================================================================
+
+
+@respx.mock
+def test_update_post_remove_attachments_json_sync() -> None:
+    captured: dict[str, Any] = {}
+
+    def patch_handler(request: httpx.Request) -> httpx.Response:
+        assert request.headers.get("content-type", "").startswith("application/json")
+        captured.update(json.loads(request.content))
+        return httpx.Response(200, json=make_mock_post(id_="c_edit_att", attachments=[]))
+
+    respx.patch("http://127.0.0.1:3100/posts/c_edit_att").mock(side_effect=patch_handler)
+
+    with Actos(api_key="key123") as client:
+        updated = client.posts.update("c_edit_att", remove_attachment_ids=["f_old1"])
+        assert updated.attachments == []
+
+    assert captured == {"remove_attachment_ids": ["f_old1"]}
+
+
+@respx.mock
+def test_update_post_add_and_replace_attachments_multipart_sync() -> None:
+    captured_payloads: list[dict[str, Any]] = []
+
+    def patch_handler(request: httpx.Request) -> httpx.Response:
+        content_type = request.headers.get("content-type", "")
+        assert "multipart/form-data" in content_type
+        raw = request.read()
+        assert b'name="payload"' in raw
+        assert b'name="files"' in raw
+        assert b"NEW_IMAGE_BYTES" in raw
+        # Extract JSON inside payload part
+        part = raw.split(b'name="payload"')[1].split(b"\r\n\r\n", 1)[1].split(b"\r\n--", 1)[0]
+        captured_payloads.append(json.loads(part))
+        return httpx.Response(
+            200,
+            json=make_mock_post(
+                id_="c_edit_att",
+                attachments=[make_mock_attachment(id_="f_new1")],
+            ),
+        )
+
+    respx.patch("http://127.0.0.1:3100/posts/c_edit_att").mock(side_effect=patch_handler)
+
+    with Actos(api_key="key123") as client:
+        # Only adding images sends payload="{}"
+        updated_add = client.posts.update("c_edit_att", files=[b"NEW_IMAGE_BYTES"])
+        assert updated_add.attachments is not None
+        assert updated_add.attachments[0].id == "f_new1"
+
+        # Replacing images + updating title/tags in one request
+        client.posts.update(
+            "c_edit_att",
+            title="Replaced",
+            tags=["img"],
+            remove_attachment_ids=["f_old1"],
+            files=[b"NEW_IMAGE_BYTES"],
+        )
+
+    assert captured_payloads == [
+        {},
+        {"title": "Replaced", "tags": ["img"], "remove_attachment_ids": ["f_old1"]},
+    ]
+
+
+@respx.mock
+@pytest.mark.asyncio
+async def test_update_post_attachments_async() -> None:
+    def patch_handler(request: httpx.Request) -> httpx.Response:
+        assert "multipart/form-data" in request.headers.get("content-type", "")
+        raw = request.read()
+        assert b'name="payload"' in raw
+        assert b'"remove_attachment_ids": ["f_old"]' in raw
+        assert b"ASYNC_PATCH_BYTES" in raw
+        return httpx.Response(
+            200,
+            json=make_mock_post(
+                id_="c_async_att",
+                attachments=[make_mock_attachment(id_="f_added")],
+            ),
+        )
+
+    respx.patch("http://127.0.0.1:3100/posts/c_async_att").mock(side_effect=patch_handler)
+
+    async with AsyncActos(api_key="key123") as client:
+        updated = await client.posts.update(
+            "c_async_att",
+            remove_attachment_ids=["f_old"],
+            files=[io.BytesIO(b"ASYNC_PATCH_BYTES")],
+        )
+        assert updated.attachments is not None
+        assert updated.attachments[0].id == "f_added"
