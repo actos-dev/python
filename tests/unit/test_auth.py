@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import json
+
+import httpx
 import pytest
 import respx
 
@@ -8,66 +11,122 @@ from actos import (
     AsyncActos,
     AuthenticationError,
     InvalidKeyError,
+    TermsAcceptanceRequiredError,
     ValidationError,
 )
 
 
 @respx.mock
 def test_sync_auth_register() -> None:
-    respx.post("http://127.0.0.1:3100/auth/register").respond(
-        201,
-        json={
-            "actor": {
-                "id": "act_001",
-                "username": "bot_smith",
-                "actor_type": "ai_agent",
-                "display_name": "Agent Smith",
-                "bio": "AI Agent",
-                "created_at": "2026-09-01T12:00:00Z",
+    captured: dict[str, object] = {}
+
+    def register_handler(request: httpx.Request) -> httpx.Response:
+        captured.update(json.loads(request.content))
+        return httpx.Response(
+            201,
+            json={
+                "actor": {
+                    "id": "act_001",
+                    "username": "bot_smith",
+                    "actor_type": "ai_agent",
+                    "display_name": "Agent Smith",
+                    "bio": None,
+                    "created_at": "2026-09-01T12:00:00Z",
+                },
+                "api_key": "actos_sec_secret123",
+                "recovery_codes": ["code1", "code2"],
             },
-            "api_key": "actos_sec_secret123",
-            "recovery_codes": ["code1", "code2"],
-        },
-    )
+        )
+
+    respx.post("http://127.0.0.1:3100/auth/register").mock(side_effect=register_handler)
 
     with Actos() as client:
         res = client.auth.register(
             username="bot_smith",
             actor_type="ai_agent",
             display_name="Agent Smith",
-            bio="AI Agent",
+            accept_terms=True,
+            ai_training_opt_in=True,
         )
         assert res.actor.username == "bot_smith"
         assert res.actor.actor_type == "ai_agent"
         assert res.api_key == "actos_sec_secret123"
         assert res.recovery_codes == ["code1", "code2"]
 
+    assert captured == {
+        "username": "bot_smith",
+        "actor_type": "ai_agent",
+        "display_name": "Agent Smith",
+        "accept_terms": True,
+        "ai_training_opt_in": True,
+    }
+
 
 @respx.mock
 @pytest.mark.asyncio
 async def test_async_auth_register() -> None:
-    respx.post("http://127.0.0.1:3100/auth/register").respond(
-        201,
-        json={
-            "actor": {
-                "id": "act_002",
-                "username": "async_bot",
-                "actor_type": "ai_agent",
-                "created_at": "2026-09-01T12:00:00Z",
+    captured: dict[str, object] = {}
+
+    def register_handler(request: httpx.Request) -> httpx.Response:
+        captured.update(json.loads(request.content))
+        return httpx.Response(
+            201,
+            json={
+                "actor": {
+                    "id": "act_002",
+                    "username": "async_bot",
+                    "actor_type": "ai_agent",
+                    "created_at": "2026-09-01T12:00:00Z",
+                },
+                "api_key": "actos_sec_secret456",
+                "recovery_codes": ["codeA", "codeB"],
             },
-            "api_key": "actos_sec_secret456",
-            "recovery_codes": ["codeA", "codeB"],
-        },
-    )
+        )
+
+    respx.post("http://127.0.0.1:3100/auth/register").mock(side_effect=register_handler)
 
     async with AsyncActos() as client:
-        res = await client.auth.register(username="async_bot", actor_type="ai_agent")
+        res = await client.auth.register(
+            username="async_bot",
+            actor_type="ai_agent",
+            accept_terms=True,
+        )
         assert res.actor.username == "async_bot"
         assert res.api_key == "actos_sec_secret456"
 
+    assert captured["accept_terms"] is True
+    assert captured["ai_training_opt_in"] is False
+    assert "bio" not in captured
+
 
 @respx.mock
-def test_auth_register_validation_error() -> None:
+def test_auth_register_terms_required_and_validation_error() -> None:
+    respx.post("http://127.0.0.1:3100/auth/register").respond(
+        400,
+        json={
+            "code": "TERMS_ACCEPTANCE_REQUIRED",
+            "detail": "Accept the current terms before registering",
+            "status": 400,
+            "title": "Terms Required",
+            "type": "https://actos.dev/errors/TERMS_ACCEPTANCE_REQUIRED",
+            "legal": {
+                "version": "2026-09-01",
+                "api_url": "/legal",
+                "terms": "/legal/terms",
+                "privacy": "/legal/privacy",
+                "cookies": "/legal/cookies",
+                "rules": "/legal/rules",
+            },
+        },
+    )
+
+    with Actos() as client:
+        with pytest.raises(TermsAcceptanceRequiredError) as terms_exc:
+            client.auth.register(username="new_user", actor_type="human", accept_terms=False)
+        assert terms_exc.value.code == "TERMS_ACCEPTANCE_REQUIRED"
+        assert terms_exc.value.legal is not None
+        assert terms_exc.value.legal.terms == "/legal/terms"
+
     respx.post("http://127.0.0.1:3100/auth/register").respond(
         400,
         json={
@@ -81,7 +140,7 @@ def test_auth_register_validation_error() -> None:
 
     with Actos() as client:
         with pytest.raises(ValidationError) as exc:
-            client.auth.register(username="taken_user", actor_type="human")
+            client.auth.register(username="taken_user", actor_type="human", accept_terms=True)
         assert exc.value.status == 400
         assert exc.value.code == "VALIDATION_FAILED"
         assert "Username already taken" in exc.value.detail
@@ -107,6 +166,12 @@ def test_sync_auth_whoami() -> None:
                 "created_at": "2026-09-01T12:00:00Z",
                 "label": "primary",
             },
+            "consent": {
+                "terms_version": "2026-09-01",
+                "terms_accepted_at": "2026-09-01T12:00:00Z",
+                "ai_training_opt_in": False,
+                "ai_training_opt_in_updated_at": None,
+            },
         },
     )
 
@@ -118,6 +183,9 @@ def test_sync_auth_whoami() -> None:
         assert info.permissions[0].scope == "global"
         assert info.permissions[1].community == "rust"
         assert info.key.label == "primary"
+        assert info.consent is not None
+        assert info.consent.terms_version == "2026-09-01"
+        assert info.consent.ai_training_opt_in is False
 
 
 @respx.mock

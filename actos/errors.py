@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import email.utils
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
@@ -9,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     import httpx
 
-    from actos.types import RateLimit
+    from actos.types import LegalProblemLinks, RateLimit
 
 
 class ActosError(Exception):
@@ -39,6 +40,7 @@ class ActosAPIError(ActosError):
         title: Short, human-readable summary of the problem type.
         type: URI reference identifying the problem type.
         raw_body: Raw response body (dict, str, etc.) if available.
+        legal: Optional legal document links attached to TERMS_ACCEPTANCE_REQUIRED responses.
     """
 
     code: str = "HTTP_ERROR"
@@ -54,6 +56,7 @@ class ActosAPIError(ActosError):
         title: str | None = None,
         type: str | None = None,
         raw_body: Any = None,
+        legal: LegalProblemLinks | None = None,
     ) -> None:
         # Support both ActosAPIError("detail") and ActosAPIError(status, code, detail, ...)
         if isinstance(status, str):
@@ -74,6 +77,7 @@ class ActosAPIError(ActosError):
         self.title = title
         self.type = type
         self.raw_body = raw_body
+        self.legal = legal
 
         message = f"[{self.status} {self.code}] {self.detail}"
         if request_id:
@@ -97,6 +101,13 @@ class ValidationError(ActosAPIError):
     """400 VALIDATION_FAILED: Request failed input validation."""
 
     code: str = "VALIDATION_FAILED"
+    status: int = 400
+
+
+class TermsAcceptanceRequiredError(ValidationError):
+    """400 TERMS_ACCEPTANCE_REQUIRED: Registration requires accepting the Terms of Service."""
+
+    code: str = "TERMS_ACCEPTANCE_REQUIRED"
     status: int = 400
 
 
@@ -181,6 +192,7 @@ class RateLimitError(ActosAPIError):
         title: str | None = None,
         type: str | None = None,
         raw_body: Any = None,
+        legal: LegalProblemLinks | None = None,
     ) -> None:
         super().__init__(
             status=status,
@@ -190,6 +202,7 @@ class RateLimitError(ActosAPIError):
             title=title,
             type=type,
             raw_body=raw_body,
+            legal=legal,
         )
         self.retry_after = retry_after
         self.rate_limit = rate_limit
@@ -204,6 +217,7 @@ class InternalServerError(ActosAPIError):
 
 CODE_TO_ERROR: dict[str, type[ActosAPIError]] = {
     "VALIDATION_FAILED": ValidationError,
+    "TERMS_ACCEPTANCE_REQUIRED": TermsAcceptanceRequiredError,
     "INVALID_CURSOR": InvalidCursorError,
     "MISSING_CREDENTIALS": AuthenticationError,
     "INVALID_KEY": InvalidKeyError,
@@ -276,6 +290,7 @@ def create_api_error(
     detail: str | None = None
     title: str | None = None
     type_: str | None = None
+    legal: LegalProblemLinks | None = None
     req_id = request_id
 
     if headers:
@@ -294,6 +309,11 @@ def create_api_error(
             title = data["title"]
         if isinstance(data.get("type"), str):
             type_ = data["type"]
+        if isinstance(data.get("legal"), dict):
+            from actos.types import LegalProblemLinks as _LegalProblemLinks
+
+            with contextlib.suppress(Exception):
+                legal = _LegalProblemLinks.model_validate(data["legal"])
         if not req_id:
             req_id = data.get("request_id") or data.get("requestId")
     elif isinstance(data, str) and data:
@@ -322,6 +342,7 @@ def create_api_error(
             title=title,
             type=type_,
             raw_body=data,
+            legal=legal,
             retry_after=retry_after,
             rate_limit=rate_limit,
         )
@@ -334,4 +355,5 @@ def create_api_error(
         title=title,
         type=type_,
         raw_body=data,
+        legal=legal,
     )

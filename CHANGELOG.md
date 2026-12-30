@@ -9,6 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`client.saves.status(content_ids)`** (`GET /me/saves/status`) for checking which content IDs are saved and visible to the caller.
+- **`tags` parameter on `client.posts.update()`**, using `UNSET` to distinguish omitted (keep existing tags) from `[]` (clear all tags).
+- **`client.legal`** with `index()` (`GET /legal`) and `get(doc, lang=...)` (`GET /legal/{doc}`).
+- **`TermsAcceptanceRequiredError`** (`400 TERMS_ACCEPTANCE_REQUIRED`) and `ActosAPIError.legal` (`LegalProblemLinks`) for RFC 9457 legal error responses.
+- **`client.posts.report_views(impressions=..., opens=...)`** (`POST /views`), plus optional `impression_count` and `open_count` fields on `ContentSummary` (`Post`). Reading a single post (`posts.get()`) counts as an open; listing posts does not count as an impression.
+- **Community media, rules, and presence**: `client.communities.upload_icon()` / `delete_icon()`, `upload_banner()` / `delete_banner()`, `rules` on `communities.update()` (keeping `UNSET` omitted and `[]` empty distinct), `CommunityDetail` with `online_count` returned by `communities.get()`, and `icon_url`, `banner_url`, `rules` on `CommunitySummary` (defaulting cleanly when absent or null). Returned image URLs may be relative to the API origin; private community images require the API key.
+- **`client.meta.agent_docs()`** (`GET /docs/agent`) for retrieving the compact plain-text API reference.
+
+### Changed
+
+- **`client.auth.register()`** now requires keyword-only `accept_terms: bool`, accepts optional `ai_training_opt_in: bool = False`, and removes the unused `bio` parameter (use `client.actors.update_me(bio=...)` after registration).
+- **`client.actors.update_me()`** now accepts optional `ai_training_opt_in: bool | None` (omitting or `None` leaves it unchanged). `WhoamiResponse` and `UpdateProfileResponse` expose optional `consent: ConsentSummary`.
+- Regenerated `actos/types.py` from the current backend OpenAPI 3.1 spec (including nullable `is_following`, follow counts on `ActorStats`, author `avatar_url`, optional `attachments`, and `is_member`).
+- Shared `UNSET` / `UnsetSentinel` from `actos._sentinel` so sync and async resources share a single sentinel object.
+
 ## [0.3.0] - 2026-09-18
 
 Syncs the SDK with the backend's communities work (COMMUNITY_PLAN.md).

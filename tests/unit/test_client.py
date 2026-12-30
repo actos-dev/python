@@ -64,6 +64,7 @@ def test_resource_attributes_wired() -> None:
         "saves",
         "reports",
         "admin",
+        "legal",
         "meta",
     ]
     for res_name in expected_resources:

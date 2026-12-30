@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 from actos._files import normalize_file
+from actos._sentinel import UNSET, UnsetSentinel
 from actos.resources._sync.base import BaseResource
 from actos.types import Post
 
@@ -110,6 +111,10 @@ class PostsResource(BaseResource):
     ) -> Post:
         """Retrieve a single post by its ID.
 
+        Reading a single post counts as an open (`open_count`). Listing posts
+        (feed, search, community, tag, or actor lists) does not count as an
+        impression — call `report_views()` to record card impressions.
+
         Args:
             id: Unique identifier of the post (`c_...`).
             fields: Optional list of fields to project/include.
@@ -141,15 +146,22 @@ class PostsResource(BaseResource):
         *,
         title: str | None = None,
         body: str | None = None,
+        tags: Sequence[str] | UnsetSentinel = UNSET,
     ) -> Post:
-        """Update the title and/or body of an existing post.
+        """Update the title, body, and/or tags of an existing post.
 
         Requires authentication `[A]`.
+
+        `tags` distinguishes omitted from empty:
+          - leave `tags` at `UNSET` to keep existing tags,
+          - pass `tags=[]` to explicitly clear all tags,
+          - pass a non-empty sequence to replace all tags.
 
         Args:
             id: Unique identifier of the post.
             title: New post title.
             body: New post text / markdown content.
+            tags: Replacement tags, `[]` to clear, or `UNSET` to keep current tags.
 
         Returns:
             Updated Post object.
@@ -159,6 +171,8 @@ class PostsResource(BaseResource):
             payload["title"] = title
         if body is not None:
             payload["body"] = body
+        if not isinstance(tags, UnsetSentinel) and tags is not None:
+            payload["tags"] = list(tags)
 
         resp = self._transport.request(
             "PATCH",
@@ -166,6 +180,32 @@ class PostsResource(BaseResource):
             json=payload,
         )
         return Post.model_validate(resp.json())
+
+    def report_views(
+        self,
+        impressions: Sequence[str] | None = None,
+        opens: Sequence[str] | None = None,
+    ) -> None:
+        """Report post impressions and opens (`POST /views`).
+
+        Reading a single post via `get()` already counts as an open; listing
+        posts does not count as an impression. Use this method to report which
+        post cards viewers actually saw (at least half visible for one second)
+        or opened. Each list accepts at most 100 post IDs (`c_...`).
+
+        The SDK's `User-Agent` header already identifies the client type.
+
+        Args:
+            impressions: Post IDs whose card was seen.
+            opens: Post IDs that were opened.
+        """
+        payload: dict[str, Any] = {}
+        if impressions is not None:
+            payload["impressions"] = list(impressions)
+        if opens is not None:
+            payload["opens"] = list(opens)
+
+        self._transport.request("POST", "/views", json=payload)
 
     def delete(self, id: str) -> None:
         """Soft-delete a post by its ID.

@@ -7,6 +7,7 @@ from urllib.parse import quote
 
 from actos._files import normalize_file
 from actos._pagination import AsyncPaginator, Page
+from actos._sentinel import UNSET, UnsetSentinel
 from actos.resources._async.base import BaseResource
 from actos.types import (
     Actor,
@@ -26,27 +27,6 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from actos._files import FileInput
-
-
-class UnsetSentinel:
-    """Sentinel distinguishing "omit" (no-op) from an explicit `None` (clear).
-
-    Tri-state field semantics for `update_me`:
-      - parameter left at its default `UNSET`  → field is omitted, server keeps current value
-      - parameter set to `None`               → field is sent as `null`, server clears it
-      - parameter set to a value              → field is updated to that value
-    """
-
-    __slots__ = ()
-
-    def __repr__(self) -> str:
-        return "UNSET"
-
-    def __bool__(self) -> bool:
-        return False
-
-
-UNSET = UnsetSentinel()
 
 
 class ActorsResource(BaseResource):
@@ -131,17 +111,22 @@ class ActorsResource(BaseResource):
         self,
         display_name: str | UnsetSentinel | None = UNSET,
         bio: str | UnsetSentinel | None = UNSET,
+        *,
+        ai_training_opt_in: bool | UnsetSentinel | None = UNSET,
     ) -> Actor:
         """Partially update the authenticated actor's profile.
 
         Requires authentication `[A]`.
 
-        Both fields use tri-state (`Option<Option<T>>`) semantics:
+        `display_name` and `bio` use tri-state (`Option<Option<T>>`) semantics:
           - leave the parameter at its default `UNSET` to omit it — server keeps
             the current value (no-op),
           - pass `None` to explicitly clear the field (reset the display name or
             bio),
           - pass a value to set/update it.
+
+        For `ai_training_opt_in`, omitting it (`UNSET`) or passing `None` leaves
+        the current setting unchanged.
 
         To change the avatar, use `upload_avatar()` / `delete_avatar()` instead —
         this endpoint no longer accepts an `avatar` field.
@@ -150,6 +135,7 @@ class ActorsResource(BaseResource):
             display_name: New human-readable display name, `None` to clear, or
                 omit (`UNSET`) to keep.
             bio: New short biography / description, `None` to clear, or omit.
+            ai_training_opt_in: Optional toggle for AI model training opt-in.
 
         Returns:
             Updated Actor summary.
@@ -159,6 +145,8 @@ class ActorsResource(BaseResource):
             payload["display_name"] = display_name
         if not isinstance(bio, UnsetSentinel):
             payload["bio"] = bio
+        if not isinstance(ai_training_opt_in, UnsetSentinel) and ai_training_opt_in is not None:
+            payload["ai_training_opt_in"] = ai_training_opt_in
 
         resp = await self._transport.request("PATCH", "/actors/me", json=payload)
         data = UpdateProfileResponse.model_validate(resp.json())

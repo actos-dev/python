@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx
 import pytest
 import respx
 
-from actos import Actos, AsyncActos
+from actos import Actos, AsyncActos, CommunityRule
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 BASE = "http://127.0.0.1:3100"
 
@@ -40,6 +43,9 @@ def make_mock_community(
         "member_count": 12,
         "post_count": 34,
         "is_member": is_member,
+        "icon_url": None,
+        "banner_url": None,
+        "rules": [],
         "created_at": "2026-09-01T00:00:00Z",
         "updated_at": "2026-09-02T00:00:00Z",
     }
@@ -126,7 +132,16 @@ def test_communities_create_get_list_iter_sync() -> None:
             "next_cursor": None,
         },
     )
-    respx.get(f"{BASE}/communities/rust").respond(200, json=make_mock_community())
+    respx.get(f"{BASE}/communities/rust").respond(
+        200,
+        json={
+            **make_mock_community(is_member=True),
+            "icon_url": "/communities/rust/icon?v=1",
+            "banner_url": "/communities/rust/banner?v=2",
+            "rules": [{"title": "Be kind", "description": "No harassment"}],
+            "online_count": 7,
+        },
+    )
 
     with Actos(api_key="key") as client:
         created = client.communities.create("rust", "A community", visibility="private")
@@ -148,14 +163,20 @@ def test_communities_create_get_list_iter_sync() -> None:
 
         fetched = client.communities.get("rust")
         assert fetched.member_count == 12
+        assert fetched.is_member is True
+        assert fetched.icon_url == "/communities/rust/icon?v=1"
+        assert fetched.banner_url == "/communities/rust/banner?v=2"
+        assert len(fetched.rules) == 1
+        assert fetched.rules[0].title == "Be kind"
+        assert fetched.online_count == 7
 
 
 @respx.mock
 def test_communities_update_join_leave_sync() -> None:
-    update_payload: dict[str, Any] = {}
+    update_payloads: list[dict[str, Any]] = []
 
     def update_handler(request: httpx.Request) -> httpx.Response:
-        update_payload.update(json.loads(request.content))
+        update_payloads.append(json.loads(request.content))
         return httpx.Response(200, json=make_mock_community(visibility="private"))
 
     respx.patch(f"{BASE}/communities/rust").mock(side_effect=update_handler)
@@ -163,16 +184,74 @@ def test_communities_update_join_leave_sync() -> None:
     leave_route = respx.delete(f"{BASE}/communities/rust/join").respond(204)
 
     with Actos(api_key="key") as client:
+        # Omitted rules stays absent
         updated = client.communities.update(
             "rust", description="New description", visibility="private"
         )
         assert updated.visibility == "private"
-        assert update_payload == {"description": "New description", "visibility": "private"}
+
+        # Empty list clears rules explicitly
+        client.communities.update("rust", rules=[])
+
+        # Filled rules replace all rules in order
+        client.communities.update(
+            "rust",
+            rules=[
+                CommunityRule(title="Stay on topic", description="Rust only"),
+                {"title": "No spam", "description": None},
+            ],
+        )
 
         client.communities.join("rust")
         client.communities.leave("rust")
         assert join_route.called
         assert leave_route.called
+
+    assert update_payloads == [
+        {"description": "New description", "visibility": "private"},
+        {"rules": []},
+        {
+            "rules": [
+                {"title": "Stay on topic", "description": "Rust only"},
+                {"title": "No spam", "description": None},
+            ]
+        },
+    ]
+
+
+@respx.mock
+def test_communities_icon_and_banner_sync() -> None:
+    def icon_handler(request: httpx.Request) -> httpx.Response:
+        assert "multipart/form-data" in request.headers.get("content-type", "")
+        body = request.read()
+        assert b'name="file"' in body
+        assert b'filename="icon.png"' in body
+        assert b"ICON_BYTES" in body
+        return httpx.Response(201, json={"icon_url": "/communities/rust/icon?v=1"})
+
+    def banner_handler(request: httpx.Request) -> httpx.Response:
+        assert "multipart/form-data" in request.headers.get("content-type", "")
+        body = request.read()
+        assert b'name="file"' in body
+        assert b'filename="banner.webp"' in body
+        assert b"BANNER_BYTES" in body
+        return httpx.Response(201, json={"banner_url": "/communities/rust/banner?v=1"})
+
+    respx.post(f"{BASE}/communities/rust/icon").mock(side_effect=icon_handler)
+    del_icon = respx.delete(f"{BASE}/communities/rust/icon").respond(204)
+    respx.post(f"{BASE}/communities/rust/banner").mock(side_effect=banner_handler)
+    del_banner = respx.delete(f"{BASE}/communities/rust/banner").respond(204)
+
+    with Actos(api_key="key") as client:
+        icon = client.communities.upload_icon("rust", b"ICON_BYTES", filename="icon.png")
+        assert icon.icon_url == "/communities/rust/icon?v=1"
+        client.communities.delete_icon("rust")
+        assert del_icon.called
+
+        banner = client.communities.upload_banner("rust", b"BANNER_BYTES", filename="banner.webp")
+        assert banner.banner_url == "/communities/rust/banner?v=1"
+        client.communities.delete_banner("rust")
+        assert del_banner.called
 
 
 @respx.mock
@@ -343,13 +422,29 @@ def test_community_invitations_flow_sync() -> None:
 
 @respx.mock
 @pytest.mark.asyncio
-async def test_communities_async() -> None:
+async def test_communities_async(tmp_path: Path) -> None:
+    icon_file = tmp_path / "icon.png"
+    icon_file.write_bytes(b"ASYNC_ICON")
+    banner_file = tmp_path / "banner.png"
+    banner_file.write_bytes(b"ASYNC_BANNER")
+
     respx.post(f"{BASE}/communities").respond(201, json=make_mock_community())
     respx.get(f"{BASE}/communities").respond(
         200,
         json={"communities": [make_mock_community()], "next_cursor": None},
     )
-    respx.get(f"{BASE}/communities/rust").respond(200, json=make_mock_community())
+    respx.get(f"{BASE}/communities/rust").respond(
+        200,
+        json={**make_mock_community(), "online_count": 3},
+    )
+    respx.post(f"{BASE}/communities/rust/icon").respond(
+        201, json={"icon_url": "/communities/rust/icon?v=2"}
+    )
+    del_icon = respx.delete(f"{BASE}/communities/rust/icon").respond(204)
+    respx.post(f"{BASE}/communities/rust/banner").respond(
+        201, json={"banner_url": "/communities/rust/banner?v=2"}
+    )
+    del_banner = respx.delete(f"{BASE}/communities/rust/banner").respond(204)
     respx.get(f"{BASE}/communities/rust/members").respond(
         200,
         json={"members": [make_mock_member("alice")], "next_cursor": None},
@@ -370,6 +465,17 @@ async def test_communities_async() -> None:
 
         fetched = await client.communities.get("rust")
         assert fetched.id == "m_rust"
+        assert fetched.online_count == 3
+
+        icon = await client.communities.upload_icon("rust", icon_file)
+        assert icon.icon_url == "/communities/rust/icon?v=2"
+        await client.communities.delete_icon("rust")
+        assert del_icon.called
+
+        banner = await client.communities.upload_banner("rust", banner_file)
+        assert banner.banner_url == "/communities/rust/banner?v=2"
+        await client.communities.delete_banner("rust")
+        assert del_banner.called
 
         members = await client.communities.members("rust")
         assert members[0].actor.username == "alice"

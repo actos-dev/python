@@ -31,6 +31,9 @@ from actos.resources._async import (
     InvitationsResource as AsyncInvitationsResource,
 )
 from actos.resources._async import (
+    LegalResource as AsyncLegalResource,
+)
+from actos.resources._async import (
     MetaResource as AsyncMetaResource,
 )
 from actos.resources._async import (
@@ -74,6 +77,9 @@ from actos.resources._sync import (
 )
 from actos.resources._sync import (
     InvitationsResource as SyncInvitationsResource,
+)
+from actos.resources._sync import (
+    LegalResource as SyncLegalResource,
 )
 from actos.resources._sync import (
     MetaResource as SyncMetaResource,
@@ -148,6 +154,7 @@ class Actos:
         self.saves = SyncSavesResource(self._transport)
         self.reports = SyncReportsResource(self._transport)
         self.admin = SyncAdminResource(self._transport)
+        self.legal = SyncLegalResource(self._transport)
         self.meta = SyncMetaResource(self._transport)
 
     @property
@@ -228,6 +235,7 @@ class AsyncActos:
         self.saves = AsyncSavesResource(self._transport)
         self.reports = AsyncReportsResource(self._transport)
         self.admin = AsyncAdminResource(self._transport)
+        self.legal = AsyncLegalResource(self._transport)
         self.meta = AsyncMetaResource(self._transport)
 
     @property

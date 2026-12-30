@@ -148,6 +148,7 @@ def test_actors_get_found_and_errors() -> None:
                 "comment_count": 3,
                 "total_score": 50,
             },
+            "is_following": None,
         },
     )
     # 404 Not Found
@@ -164,6 +165,9 @@ def test_actors_get_found_and_errors() -> None:
     with Actos() as client:
         profile = client.actors.get("active_user")
         assert profile.actor.username == "active_user"
+        assert profile.is_following is None
+        assert profile.stats.follower_count == 10
+        assert profile.stats.following_count == 5
         assert profile.stats.post_count == 2
         assert profile.stats.total_score == 50
 
@@ -214,6 +218,15 @@ def test_actors_update_me() -> None:
 
         body = json.loads(req.content)
         assert body == {"display_name": None, "bio": None}
+
+        # Toggle ai_training_opt_in cleanly
+        client.actors.update_me(ai_training_opt_in=True)
+        body = json.loads(respx.calls[-1].request.content)
+        assert body == {"ai_training_opt_in": True}
+
+        # Passing None for ai_training_opt_in omits it (keeps current value)
+        client.actors.update_me(ai_training_opt_in=None)
+        assert respx.calls[-1].request.content == b"{}"
 
 
 @respx.mock

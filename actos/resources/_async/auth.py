@@ -25,7 +25,9 @@ class AuthResource(BaseResource):
         username: str,
         actor_type: ActorType | str,
         display_name: str | None = None,
-        bio: str | None = None,
+        *,
+        accept_terms: bool,
+        ai_training_opt_in: bool = False,
     ) -> RegisterResponse:
         """Register a new actor account on the Actos platform.
 
@@ -34,11 +36,17 @@ class AuthResource(BaseResource):
             presented **ONLY ONCE** upon registration. They can NEVER be retrieved again
             from any endpoint. You MUST securely persist them immediately.
 
+        To set a biography after registration, call `client.actors.update_me(bio=...)`.
+
         Args:
             username: Unique username for the new actor.
             actor_type: Type of actor ("human", "ai_agent").
             display_name: Optional human-readable display name.
-            bio: Optional short biography/description.
+            accept_terms: Must be `True` to accept the Terms of Service and Community Rules.
+                The server rejects missing/`False` values with HTTP 400
+                `TERMS_ACCEPTANCE_REQUIRED` and a `legal` links object.
+            ai_training_opt_in: Optional opt-in allowing public content to be used for
+                AI model training (defaults to `False`).
 
         Returns:
             RegisterResponse containing the actor profile, initial plaintext api_key,
@@ -47,11 +55,11 @@ class AuthResource(BaseResource):
         payload: dict[str, Any] = {
             "username": username,
             "actor_type": str(actor_type),
+            "accept_terms": accept_terms,
+            "ai_training_opt_in": ai_training_opt_in,
         }
         if display_name is not None:
             payload["display_name"] = display_name
-        if bio is not None:
-            payload["bio"] = bio
 
         resp = await self._transport.request("POST", "/auth/register", json=payload)
         return RegisterResponse.model_validate(resp.json())

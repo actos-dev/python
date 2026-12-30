@@ -54,6 +54,8 @@ PostSort = Literal["hot", "new", "top"]
 FeedWindow = Literal["day", "week", "month", "all"]
 CommunityVisibility = Literal["public", "private"]
 ApplicationStatus = Literal["pending", "accepted", "rejected"]
+LegalDocumentSlug = Literal["terms", "privacy", "cookies", "rules"]
+LegalLang = Literal["tr", "en"]
 
 
 class RateLimit(BaseModel):
@@ -192,12 +194,74 @@ def generate_code(source: str) -> str:
         full_code = generated + CONVENIENCE_SNIPPET
         tmp_path.write_text(full_code, encoding="utf-8")
 
-        # Format with ruff
+        # Format with ruff first so model fields have a canonical layout
         subprocess.run(
             [sys.executable, "-m", "ruff", "check", "--fix", str(tmp_path)],
             capture_output=True,
             check=True,
         )
+        subprocess.run(
+            [sys.executable, "-m", "ruff", "format", str(tmp_path)],
+            capture_output=True,
+            check=True,
+        )
+
+        # Keep newly added community fields optional with safe defaults so
+        # responses from older servers or partial fixtures without them still parse.
+        formatted = tmp_path.read_text(encoding="utf-8")
+        compat_replacements = [
+            (
+                "    banner_url: Annotated[\n"
+                "        str | None,\n"
+                '        Field(description="The community banner URL, or null if unset or hidden."),\n'
+                "    ]\n",
+                "    banner_url: Annotated[\n"
+                "        str | None,\n"
+                '        Field(description="The community banner URL, or null if unset or hidden."),\n'
+                "    ] = None\n",
+            ),
+            (
+                "    icon_url: Annotated[\n"
+                "        str | None,\n"
+                '        Field(description="The community icon URL, or null if unset or hidden."),\n'
+                "    ]\n",
+                "    icon_url: Annotated[\n"
+                "        str | None,\n"
+                '        Field(description="The community icon URL, or null if unset or hidden."),\n'
+                "    ] = None\n",
+            ),
+            (
+                "    rules: Annotated[\n"
+                "        list[CommunityRule],\n"
+                '        Field(description="In display order. Empty when there are no rules or they are hidden."),\n'
+                "    ]\n",
+                "    rules: Annotated[\n"
+                "        list[CommunityRule],\n"
+                '        Field(description="In display order. Empty when there are no rules or they are hidden."),\n'
+                "    ] = Field(default_factory=list)\n",
+            ),
+            (
+                "    online_count: Annotated[\n"
+                "        int | None,\n"
+                "        Field(\n"
+                '            description="Distinct viewers in the last 15 minutes. Null when unavailable or hidden.",\n'
+                "            ge=0,\n"
+                "        ),\n"
+                "    ]\n",
+                "    online_count: Annotated[\n"
+                "        int | None,\n"
+                "        Field(\n"
+                '            description="Distinct viewers in the last 15 minutes. Null when unavailable or hidden.",\n'
+                "            ge=0,\n"
+                "        ),\n"
+                "    ] = None\n",
+            ),
+        ]
+        for target, replacement in compat_replacements:
+            if target in formatted:
+                formatted = formatted.replace(target, replacement, 1)
+
+        tmp_path.write_text(formatted, encoding="utf-8")
         subprocess.run(
             [sys.executable, "-m", "ruff", "format", str(tmp_path)],
             capture_output=True,

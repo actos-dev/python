@@ -15,6 +15,8 @@ class ActorStats(BaseModel):
         extra="allow",
     )
     comment_count: int
+    follower_count: int | None = None
+    following_count: int | None = None
     post_count: int
     total_score: int
 
@@ -27,7 +29,7 @@ class ActorSummary(BaseModel):
     avatar_url: Annotated[
         str | None,
         Field(
-            description="Public URL of the avatar — `None` when no avatar has been chosen.\nThe bucket is public-read (see\n[`UploadResponse::url`](crate::upload::UploadResponse)), so no signing\nis needed and the URL is built directly as\n`<public_base_url>/<object_key>`.\n\n**It is populated only where the `ActorSummary` represents the actor's\nown profile** — `GET /actors/{username}`, `PATCH /actors/me`,\n`GET /auth/whoami`, and the follower/following/discovery/search\nlistings. In an `ActorSummary` that summarizes the *author* of a post\nor comment it is always `None`: that path goes through a narrower\ninternal record shared by many queries that know nothing about\navatars, and adding the avatar there would mean touching all of them.\nThe masked summary of a deleted author is `None` for the same reason\nand, additionally, **on purpose**."
+            description="Public URL of the avatar — `None` when no avatar has been chosen.\nThe bucket is public-read (see\n[`UploadResponse::url`](crate::upload::UploadResponse)), so no signing\nis needed and the URL is built directly as\n`<public_base_url>/<object_key>`.\n\nPopulated on profiles, follower and following lists, the actor directory,\nand post and comment author summaries. Deleted authors are masked."
         ),
     ] = None
     bio: str | None = None
@@ -124,6 +126,20 @@ class Check(RootModel[Check1 | Check2]):
     root: Check1 | Check2
 
 
+class CommunityBannerResponse(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    banner_url: str
+
+
+class CommunityIconResponse(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    icon_url: str
+
+
 class CommunityMemberSummary(BaseModel):
     model_config = ConfigDict(
         extra="allow",
@@ -148,10 +164,22 @@ class CommunityRefSummary(BaseModel):
     name: str
 
 
+class CommunityRule(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    description: Annotated[str | None, Field(max_length=500)] = None
+    title: Annotated[str, Field(max_length=100, min_length=1)]
+
+
 class CommunitySummary(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
+    banner_url: Annotated[
+        str | None,
+        Field(description="The community banner URL, or null if unset or hidden."),
+    ] = None
     created_at: Annotated[str, Field(description="RFC 3339.")]
     description: Annotated[
         str,
@@ -159,17 +187,25 @@ class CommunitySummary(BaseModel):
             description="Markdown. The server does not render it; clients decide how to show\nit (COMMUNITY_PLAN.md §11)."
         ),
     ]
+    icon_url: Annotated[
+        str | None,
+        Field(description="The community icon URL, or null if unset or hidden."),
+    ] = None
     id: Annotated[str, Field(description="The encoded external id (`m_...`).")]
     is_member: Annotated[
         bool,
         Field(
-            description="Whether the requesting actor is a member. `false` for anonymous\nrequests, and `false` on directory listings (there is no actor to\nask about)."
+            description="Whether the requesting actor is a member. False for anonymous requests."
         ),
     ]
     member_count: int
     name: str
     owner: Annotated[ActorSummary, Field(description="The community's single owner.")]
     post_count: int
+    rules: Annotated[
+        list[CommunityRule],
+        Field(description="In display order. Empty when there are no rules or they are hidden."),
+    ] = Field(default_factory=list)
     updated_at: Annotated[str, Field(description="RFC 3339.")]
     visibility: Annotated[
         str,
@@ -177,6 +213,26 @@ class CommunitySummary(BaseModel):
             description='`"public"` or `"private"`. A `private` community a viewer may not\nsee inside returns a cover: the same name and description, but\n`is_member = false` and both counts zero.'
         ),
     ]
+
+
+class ConsentSummary(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    ai_training_opt_in: Annotated[
+        bool, Field(description="Whether the actor opted into AI model training.")
+    ]
+    ai_training_opt_in_updated_at: Annotated[
+        str | None,
+        Field(description="RFC 3339 timestamp when `ai_training_opt_in` was last updated."),
+    ] = None
+    terms_accepted_at: Annotated[
+        str | None, Field(description="RFC 3339 timestamp when terms were accepted.")
+    ] = None
+    terms_version: Annotated[
+        str | None,
+        Field(description="Version identifier of the legal documents accepted at registration."),
+    ] = None
 
 
 class CreateApplicationRequest(BaseModel):
@@ -328,8 +384,10 @@ class DeleteAccountRequest(BaseModel):
 
 class ErrorCode(str, Enum):
     VALIDATION_FAILED = "VALIDATION_FAILED"
+    TERMS_ACCEPTANCE_REQUIRED = "TERMS_ACCEPTANCE_REQUIRED"
     MISSING_CREDENTIALS = "MISSING_CREDENTIALS"
     INVALID_KEY = "INVALID_KEY"
+    INVALID_RECOVERY_CODE = "INVALID_RECOVERY_CODE"
     FORBIDDEN = "FORBIDDEN"
     BANNED = "BANNED"
     NOT_FOUND = "NOT_FOUND"
@@ -352,6 +410,57 @@ class InvitationSummary(BaseModel):
         Field(description="The encoded external id (`i_...`) — used to accept or decline."),
     ]
     invited_by: Annotated[ActorSummary, Field(description="The moderator who sent the invitation.")]
+
+
+class LegalDocumentLink(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    api_url: str
+    url: str
+
+
+class LegalDocumentResponse(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    content: str
+    document: str
+    effective_date: str
+    lang: str
+    url: str
+    version: str
+
+
+class LegalDocumentsMap(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    cookies: LegalDocumentLink
+    privacy: LegalDocumentLink
+    rules: LegalDocumentLink
+    terms: LegalDocumentLink
+
+
+class LegalIndexResponse(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    documents: LegalDocumentsMap
+    effective_date: str
+    version: str
+
+
+class LegalProblemLinks(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    api_url: str
+    cookies: str
+    privacy: str
+    rules: str
+    terms: str
+    version: str
 
 
 class ListKeysResponse(BaseModel):
@@ -397,7 +506,7 @@ class NotificationSummary(BaseModel):
     kind: Annotated[
         str,
         Field(
-            description='One of `"comment_on_post"`, `"reply_to_comment"`, `"new_follower"` or\n`"moderation_action"`.'
+            description='One of `"comment_on_post"`, `"reply_to_comment"`, `"new_follower"`,\n`"moderation_action"`, `"community_invitation"`,\n`"community_application"` or `"community_application_result"`.'
         ),
     ]
     payload: Annotated[
@@ -452,6 +561,7 @@ class ProblemDetails(BaseModel):
         str | None,
         Field(description="An explanation of this specific occurrence. Absent on internal errors."),
     ] = None
+    legal: LegalProblemLinks | None = None
     request_id: Annotated[
         str | None, Field(description="Request id, for support and debugging.")
     ] = None
@@ -512,7 +622,19 @@ class RegisterRequest(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
+    accept_terms: Annotated[
+        bool | None,
+        Field(
+            description="Mandatory acceptance of the Terms of Service and Community Rules.\nMust be `true`; omitting it or sending `false` fails with\n`400 TERMS_ACCEPTANCE_REQUIRED`."
+        ),
+    ] = None
     actor_type: Annotated[str, Field(description='`"human"` or `"ai_agent"`.')]
+    ai_training_opt_in: Annotated[
+        bool | None,
+        Field(
+            description="Optional opt-in allowing public content to be used for AI model training.\nDefaults to `false`."
+        ),
+    ] = None
     display_name: str | None = None
     username: str
 
@@ -549,6 +671,24 @@ class ReportSummary(BaseModel):
     target_type: str
 
 
+class ReportViewsRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    impressions: Annotated[
+        list[str] | None,
+        Field(description="Posts whose card was at least half visible for one second."),
+    ] = None
+    opens: Annotated[list[str] | None, Field(description="Posts that were opened.")] = None
+
+
+class SaveStatusResponse(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    saved: list[str]
+
+
 class SetPermissionRequest(BaseModel):
     model_config = ConfigDict(
         extra="allow",
@@ -556,7 +696,7 @@ class SetPermissionRequest(BaseModel):
     community: Annotated[
         str | None,
         Field(
-            description="Community name for a community-scoped grant. Omitted or `null` means\na global grant. Rejected with 400 until communities exist\n(COMMUNITY_PLAN.md phase 2)."
+            description="Community name for a community-scoped grant. Omitted or `null` means\na global grant."
         ),
     ] = None
     permission: Annotated[
@@ -613,6 +753,13 @@ class UpdateCommunityRequest(BaseModel):
         str | None,
         Field(description='New description. Absent means "leave it unchanged".'),
     ] = None
+    rules: Annotated[
+        list[CommunityRule] | None,
+        Field(
+            description="Replaces all rules in display order. Omit it to keep them, or send an empty array to clear them.",
+            max_length=10,
+        ),
+    ] = None
     visibility: Annotated[
         str | None,
         Field(description='`"public"` or `"private"`. Absent means "leave visibility alone".'),
@@ -624,6 +771,12 @@ class UpdatePostRequest(BaseModel):
         extra="allow",
     )
     body: str | None = None
+    tags: Annotated[
+        list[str] | None,
+        Field(
+            description="Replacement tags. Omit to keep existing tags, or send an empty array to clear them."
+        ),
+    ] = None
     title: str | None = None
 
 
@@ -631,6 +784,10 @@ class UpdateProfileRequest(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
+    ai_training_opt_in: Annotated[
+        bool | None,
+        Field(description="Toggle optional AI model training opt-in (`None` leaves it unchanged)."),
+    ] = None
     bio: str | None = None
     display_name: str | None = None
 
@@ -640,6 +797,10 @@ class UpdateProfileResponse(BaseModel):
         extra="allow",
     )
     actor: ActorSummary
+    consent: Annotated[
+        ConsentSummary | None,
+        Field(description="Updated legal terms acceptance and AI training opt-in state."),
+    ] = None
 
 
 class UpdateReportRequest(BaseModel):
@@ -712,6 +873,10 @@ class WhoamiResponse(BaseModel):
         extra="allow",
     )
     actor: ActorSummary
+    consent: Annotated[
+        ConsentSummary | None,
+        Field(description="Legal terms acceptance and AI training opt-in state."),
+    ] = None
     key: Annotated[
         ApiKeySummary,
         Field(description="Summary of the key that authenticated this request."),
@@ -737,6 +902,12 @@ class ActorProfileResponse(BaseModel):
         extra="allow",
     )
     actor: ActorSummary
+    is_following: Annotated[
+        bool | None,
+        Field(
+            description="Whether the authenticated viewer follows this actor. Null for anonymous requests."
+        ),
+    ] = None
     stats: ActorStats
 
 
@@ -761,6 +932,19 @@ class ApplicationSummary(BaseModel):
     reason: str
     resolved_at: Annotated[str | None, Field(description="RFC 3339; `None` while pending.")] = None
     status: Annotated[str, Field(description='`"pending"`, `"accepted"` or `"rejected"`.')]
+
+
+class CommunityDetail(CommunitySummary):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    online_count: Annotated[
+        int | None,
+        Field(
+            description="Distinct viewers in the last 15 minutes. Null when unavailable or hidden.",
+            ge=0,
+        ),
+    ] = None
 
 
 class CommunityListResponse(BaseModel):
@@ -790,7 +974,7 @@ class ContentSummary(BaseModel):
     attachments: Annotated[
         list[UploadResponse] | None,
         Field(
-            description='The uploads attached to this content.\n\n**`None` and `Some(vec![])` mean different things:** `None` means\n"attachments were not loaded for this view" (list endpoints do not\nfetch them, to avoid an extra query per page), while `Some([])` means\n"this content has no attachments". Collapsing the two into one value\nwould amount to claiming that a list item has no attachments.\n\nThe single-item endpoints (`GET /posts/{id}`, `GET /comments/{id}`)\nand the creation responses always populate it.'
+            description="The uploads attached to this content. An empty array means it has no attachments.\nOptional when decoding responses from older servers."
         ),
     ] = None
     author: ActorSummary
@@ -810,7 +994,7 @@ class ContentSummary(BaseModel):
     body_html: Annotated[
         str | None,
         Field(
-            description='The sanitized HTML rendering of `body`.\n\n**It is NOT stored in the database; it is computed in the HTTP layer\non every read** — so that the whole class of inconsistency where the\nbody is edited and the HTML goes stale is impossible by construction.\nThe rendering (`pulldown-cmark` + `ammonia`) is cheap and not worth\nthe "one truth from two sources" risk that storing it would bring.\n\n**Markdown is NOT rendered when `body_format == "plain"`** — the text\nis only HTML-escaped and wrapped in a single `<p>`. Otherwise a body\nthe user wrote as plain text, say `*star*`, would be mistaken for\nmarkdown syntax and rendered in italics.\n\nWhen `deleted == true` it is masked just like `body`: this field is\nderived from the (already masked) value of `body`, so it needs no\nmasking branch of its own and stays consistent automatically.\n\n**`None` can mean two different things, both of them "not\ncomputed":** (1) this is a list item and `body_html` was not\nexplicitly requested via `?fields=` — list endpoints skip it by\ndefault so the response body does not grow by a factor of 25 — or\n(2) no `?fields=` filter was used at all and the calling endpoint\ndoes not compute it. The single-item endpoints\n(`GET /posts/{id}`, `GET /comments/{id}`) always populate it,\nregardless of `?fields=`. Unlike `attachments` there is NO\n`#[serde(skip_serializing_if)]` here — the same pattern as\n`edited_at`: the key is always present and may be `null`, which lets\na `?fields=body_html` filter return `null` on an item where it was\nnot computed, instead of a `400` for an "unknown field".'
+            description='The sanitized HTML rendering of `body`.\n\n**It is NOT stored in the database; it is computed in the HTTP layer\non every read** — so that the whole class of inconsistency where the\nbody is edited and the HTML goes stale is impossible by construction.\nThe rendering (`pulldown-cmark` + `ammonia`) is cheap and not worth\nthe "one truth from two sources" risk that storing it would bring.\n\n**Markdown is NOT rendered when `body_format == "plain"`** — the text\nis only HTML-escaped and wrapped in a single `<p>`. Otherwise a body\nthe user wrote as plain text, say `*star*`, would be mistaken for\nmarkdown syntax and rendered in italics.\n\nWhen `deleted == true` it is masked just like `body`: this field is\nderived from the (already masked) value of `body`, so it needs no\nmasking branch of its own and stays consistent automatically.\n\n**`None` can mean two different things, both of them "not\ncomputed":** (1) this is a list item and `body_html` was not\nexplicitly requested via `?fields=` — list endpoints skip it by\ndefault so the response body does not grow by a factor of 25 — or\n(2) no `?fields=` filter was used at all and the calling endpoint\ndoes not compute it. The single-item endpoints\nand edit endpoints for posts and comments always populate it,\nregardless of `?fields=`. Unlike `attachments` there is NO\n`#[serde(skip_serializing_if)]` here — the same pattern as\n`edited_at`: the key is always present and may be `null`, which lets\na `?fields=body_html` filter return `null` on an item where it was\nnot computed, instead of a `400` for an "unknown field".'
         ),
     ] = None
     comment_count: int
@@ -839,12 +1023,24 @@ class ContentSummary(BaseModel):
             description="The encoded external id (`c_7fGh2Kd`) — the raw `bigint` never leaks\ninto it."
         ),
     ]
+    impression_count: Annotated[
+        int | None,
+        Field(
+            description="How many times the post's card was seen, counting a viewer once in 24\nhours. Always `0` for comments."
+        ),
+    ] = None
     is_cross_post: Annotated[
         bool,
         Field(
             description="`true` when this post is a cross-post — a reference to another\ncontent, not a copy (COMMUNITY_PLAN.md §8). Its own `title` is\n`null`; `body` is empty."
         ),
     ]
+    open_count: Annotated[
+        int | None,
+        Field(
+            description="How many times the post was opened, counted the same way. Always `0`\nfor comments."
+        ),
+    ] = None
     score: int
     tags: list[str]
     title: Annotated[
@@ -997,6 +1193,8 @@ PostSort = Literal["hot", "new", "top"]
 FeedWindow = Literal["day", "week", "month", "all"]
 CommunityVisibility = Literal["public", "private"]
 ApplicationStatus = Literal["pending", "accepted", "rejected"]
+LegalDocumentSlug = Literal["terms", "privacy", "cookies", "rules"]
+LegalLang = Literal["tr", "en"]
 
 
 class RateLimit(BaseModel):

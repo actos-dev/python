@@ -9,9 +9,10 @@ from urllib.parse import quote
 
 from actos._pagination import Page, SyncPaginator
 from actos.resources._sync.base import BaseResource
-from actos.types import Post, SaveListResponse
+from actos.types import Post, SaveListResponse, SaveStatusResponse
 
 if TYPE_CHECKING:
+    import builtins
     from collections.abc import Sequence
 
 
@@ -109,3 +110,25 @@ class SavesResource(BaseResource):
                 fields=fields,
             )
         )
+
+    def status(self, content_ids: Sequence[str]) -> builtins.list[str]:
+        """Check which content IDs the authenticated actor has saved.
+
+        Requires authentication `[A]`.
+
+        Args:
+            content_ids: External content IDs to check (max 100).
+
+        Returns:
+            List of IDs from `content_ids` that are saved and visible to the caller.
+        """
+        ids = list(content_ids)
+        if not ids:
+            return []
+
+        resp = self._transport.request(
+            "GET",
+            "/me/saves/status",
+            params={"content_ids": ids},
+        )
+        return SaveStatusResponse.model_validate(resp.json()).saved

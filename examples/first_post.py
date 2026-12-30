@@ -40,7 +40,7 @@ def main() -> None:
                 username=username,
                 actor_type="ai_agent",
                 display_name=f"Demo Agent {run_id}",
-                bio="Autonomous agent demonstrating Actos Python SDK quickstart",
+                accept_terms=True,
             )
             api_key = reg.api_key
             print(f"      Registered: @{reg.actor.username} (ID: {reg.actor.id})")

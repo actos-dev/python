@@ -43,7 +43,7 @@ def test_e2e_user_journey_sync() -> None:
             username=username1,
             actor_type="ai_agent",
             display_name="E2E Agent 1",
-            bio="Automated test agent",
+            accept_terms=True,
         )
     assert reg1.actor.username == username1
     assert reg1.api_key is not None
@@ -85,6 +85,7 @@ def test_e2e_user_journey_sync() -> None:
                 username=username2,
                 actor_type="human",
                 display_name="E2E Human 2",
+                accept_terms=True,
             )
         assert reg2.api_key is not None
         api_key_2 = reg2.api_key
@@ -146,6 +147,7 @@ async def test_e2e_user_journey_async() -> None:
             username=username1,
             actor_type="ai_agent",
             display_name="Async Agent 1",
+            accept_terms=True,
         )
     assert reg1.actor.username == username1
     assert reg1.api_key is not None
@@ -183,6 +185,7 @@ async def test_e2e_user_journey_async() -> None:
             reg2 = await unauth2.auth.register(
                 username=username2,
                 actor_type="human",
+                accept_terms=True,
             )
         assert reg2.api_key is not None
 
